@@ -58,7 +58,6 @@
       font-weight: 600;
     }
 
-    /* Password wrapper with eye toggle */
     .pass-wrap {
       position: relative;
       display: flex;
@@ -235,6 +234,8 @@
       border-bottom: 1px solid #e2e8f0;
       padding-bottom: 9px;
       margin-bottom: 14px;
+      gap: 8px;
+      flex-wrap: wrap;
     }
     .card h2 {
       margin: 0;
@@ -360,6 +361,10 @@
       border: 1px solid var(--border);
       color: var(--text);
     }
+    .btn-success {
+      background: var(--success);
+      color: #fff;
+    }
     .btn-danger {
       background: var(--danger);
       color: #fff;
@@ -391,6 +396,18 @@
       padding: 11px 12px;
       margin-bottom: 8px;
       background: #f8fafc;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .log-row-card {
+      border: 1px solid #fecaca;
+      border-radius: 10px;
+      padding: 10px 12px;
+      margin-bottom: 8px;
+      background: #fff5f5;
       display: flex;
       justify-content: space-between;
       align-items: center;
@@ -787,11 +804,11 @@
     </div>
   </section>
 
-  <!-- Admin -->
+  <!-- Admin (Only Master Admin & Admin) -->
   <section id="tab-admin" class="hidden">
     <div class="card">
       <div class="card-header-row">
-        <h2>Create Sub-User / Admin Account</h2>
+        <h2 id="create-user-title">Create User Account</h2>
         <span class="card-tag">SHEET SYNCED</span>
       </div>
       <form id="user-manage-form" onsubmit="createUser(event)">
@@ -859,9 +876,18 @@
 
     <div class="card">
       <div class="card-header-row">
-        <h2>Users List</h2>
+        <h2 id="users-list-heading">Users List</h2>
       </div>
       <div id="users-container"></div>
+    </div>
+
+    <!-- Master Admin Only: User Deletion Audit Logs -->
+    <div id="master-deletion-logs-card" class="card hidden">
+      <div class="card-header-row">
+        <h2>User Deletion Audit Logs</h2>
+        <button type="button" class="btn btn-sm btn-danger" onclick="clearDeletionLogs()">Clear Logs</button>
+      </div>
+      <div id="deletion-logs-container"></div>
     </div>
   </section>
 
@@ -900,7 +926,6 @@
   const SUPABASE_ANON_KEY = 'sb_publishable_jSlKyMO4ZUwaW5HZoL6bZA_4B3GRzIX';
   const APPS_SCRIPT_WEBAPP_URL = 'https://script.google.com/macros/s/AKfycbys27GiaUdgHu-34BvYRi_ZctT9nYzbGNjOd-UGagirqJlONENhzWb2immiGNd6987a/exec';
 
-  // Dynamically resolves exact current GitHub Pages URL of THIS app (never points to another repo)
   function getCurrentAppUrl() {
     return `${window.location.origin}${window.location.pathname}`;
   }
@@ -914,9 +939,26 @@
   let dynFields = [];
   let records = [];
   let usersList = [];
+  let deletionLogs = [];
   let currentItem = null;
   let pendingEditRecord = null;
   let html5QrScanner = null;
+
+  function isMasterAdminUser(u) {
+    return (
+      u &&
+      (u.role === 'master_admin' ||
+        String(u.email || '').trim().toLowerCase() === 'sagarherole05@gmail.com')
+    );
+  }
+
+  function isMasterSession() {
+    return isMasterAdminUser(profile);
+  }
+
+  function isAdminSession() {
+    return profile && profile.role === 'admin' && !isMasterSession();
+  }
 
   function togglePassEye(inputId, btnEl) {
     const inp = document.getElementById(inputId);
@@ -1366,8 +1408,9 @@
 
     if (profile) {
       sub.textContent = `${profile.full_name} • ${profile.email}`;
-      badge.textContent = profile.role.replace('_', ' ').toUpperCase();
-      badge.className = `badge ${profile.role === 'master_admin' ? 'master' : 'admin'}`;
+      const effectiveRole = isMasterSession() ? 'master_admin' : profile.role;
+      badge.textContent = effectiveRole.replace('_', ' ').toUpperCase();
+      badge.className = `badge ${effectiveRole === 'master_admin' ? 'master' : 'admin'}`;
       authBtn.textContent = 'Logout';
       authBtn.className = 'btn btn-sm btn-danger';
       authBtn.onclick = async () => {
@@ -1389,12 +1432,22 @@
       document.getElementById('nav-list').classList.remove('hidden');
       document.getElementById('nav-login').classList.add('hidden');
 
-      if (profile.role === 'master_admin' || profile.role === 'admin') {
+      // Local / Sub-User ('user') never gets Admin tab or options
+      if (isMasterSession() || isAdminSession()) {
         document.getElementById('nav-admin').classList.remove('hidden');
-        document.getElementById('opt-admin').disabled = profile.role !== 'master_admin';
+        document.getElementById('opt-admin').disabled = !isMasterSession();
+        document.getElementById('create-user-title').textContent = isMasterSession()
+          ? 'Create Admin / Sub-User Account'
+          : 'Create My Sub-User Account';
+        document.getElementById('users-list-heading').textContent = isMasterSession()
+          ? 'All Users List'
+          : 'My Created Sub-Users';
+        document.getElementById('master-deletion-logs-card').classList.toggle('hidden', !isMasterSession());
         loadUsers();
+        if (isMasterSession()) loadDeletionLogs();
       } else {
         document.getElementById('nav-admin').classList.add('hidden');
+        document.getElementById('master-deletion-logs-card').classList.add('hidden');
       }
       loadRecords();
     } else {
@@ -1407,12 +1460,16 @@
       ['nav-create', 'nav-list', 'nav-admin'].forEach((id) =>
         document.getElementById(id).classList.add('hidden')
       );
+      document.getElementById('master-deletion-logs-card').classList.add('hidden');
       document.getElementById('nav-login').classList.remove('hidden');
     }
     updateViewActionButtons();
   }
 
   function showTab(name) {
+    if (name === 'admin' && !(isMasterSession() || isAdminSession())) {
+      return toast('Admin access not allowed', 'error');
+    }
     ['view', 'create', 'list', 'admin', 'login', 'reset-pass'].forEach((t) => {
       const sec = document.getElementById(`tab-${t}`);
       if (sec) sec.classList.add('hidden');
@@ -1430,7 +1487,10 @@
     }
 
     if (name === 'list' && profile) loadRecords();
-    if (name === 'admin' && profile) loadUsers();
+    if (name === 'admin' && (isMasterSession() || isAdminSession())) {
+      loadUsers();
+      if (isMasterSession()) loadDeletionLogs();
+    }
   }
 
   async function loginUser(e) {
@@ -1845,12 +1905,14 @@
 
   async function createUser(e) {
     if (e && typeof e.preventDefault === 'function') e.preventDefault();
+    if (!(isMasterSession() || isAdminSession())) return toast('Not allowed', 'error');
+
     const name = document.getElementById('u-name').value.trim();
-    const role = document.getElementById('u-role').value;
-    const email = document.getElementById('u-email').value.trim();
+    const role = isMasterSession() ? document.getElementById('u-role').value : 'user';
+    const email = document.getElementById('u-email').value.trim().toLowerCase();
     const password = document.getElementById('u-pass').value;
 
-    if (role === 'admin' && profile.role !== 'master_admin') {
+    if (role === 'admin' && !isMasterSession()) {
       return toast('Only Master Admin can create Admin accounts', 'error');
     }
 
@@ -1882,7 +1944,8 @@
         full_name: name,
         role,
         is_active: true,
-        created_by: profile.full_name
+        created_by: profile.full_name,
+        created_by_email: profile.email.toLowerCase()
       });
       if (pErr) return toast(pErr.message, 'error');
 
@@ -1902,29 +1965,39 @@
     }
   }
 
-  function isMasterAdminUser(u) {
-    return (
-      u.role === 'master_admin' ||
-      String(u.email || '').trim().toLowerCase() === 'sagarherole05@gmail.com'
-    );
-  }
-
   async function loadUsers() {
+    if (!(isMasterSession() || isAdminSession())) return;
+
     const { data, error } = await sb.from('profiles').select('*').order('created_at');
     if (error) return toast('Users load error: ' + error.message, 'error');
-    usersList = data || [];
+
+    const allRows = data || [];
+    if (isMasterSession()) {
+      usersList = allRows;
+    } else {
+      // Admin only sees sub-users created by this admin
+      const myEmail = String(profile.email || '').trim().toLowerCase();
+      usersList = allRows.filter(
+        (u) =>
+          u.role === 'user' &&
+          String(u.created_by_email || '').trim().toLowerCase() === myEmail
+      );
+    }
 
     document.getElementById('users-container').innerHTML =
       usersList
         .map((u) => {
           const isMaster = isMasterAdminUser(u);
-          const canManage = !isMaster && (profile.role === 'master_admin' || u.role !== 'admin');
+          const canManage = !isMaster && (isMasterSession() || (isAdminSession() && u.role === 'user'));
+          const createdInfo = u.created_by
+            ? ` • Created by: <b>${escapeHtml(u.created_by)}</b>`
+            : '';
           return `
         <div class="user-row-card">
           <div>
             <div><b>${escapeHtml(u.full_name)}</b> (${escapeHtml(u.email)})</div>
             <div style="font-size:11.5px; color:var(--muted); margin-top:2px;">
-              Status: <b>${u.is_active ? 'ACTIVE' : 'BLOCKED'}</b> • Role: <span class="badge ${isMaster ? 'master' : ''}">${escapeHtml((isMaster ? 'MASTER ADMIN' : u.role).toUpperCase())}</span>
+              Status: <b>${u.is_active ? 'ACTIVE' : 'BLOCKED'}</b> • Role: <span class="badge ${isMaster ? 'master' : ''}">${escapeHtml((isMaster ? 'MASTER ADMIN' : u.role).toUpperCase())}</span>${createdInfo}
             </div>
           </div>
           ${
@@ -1933,7 +2006,7 @@
                   <button type="button" class="btn btn-sm btn-outline" onclick='startEditUser(${JSON.stringify(u).replace(/'/g, "&#39;")})'>Edit</button>
                   <button type="button" class="btn btn-sm btn-outline" onclick="quickToggleRole('${escapeAttr(u.id)}', '${escapeAttr(u.email)}', '${escapeAttr(u.full_name)}', '${escapeAttr(u.role)}', ${u.is_active !== false})">${u.role === 'admin' ? 'Make Sub-User' : 'Make Admin'}</button>
                   <button type="button" class="btn btn-sm btn-outline" onclick="sendPasswordReset('${escapeAttr(u.email)}')">Reset Pass</button>
-                  <button type="button" class="btn btn-sm btn-danger" onclick="deleteUserProfile('${escapeAttr(u.id)}', '${escapeAttr(u.email)}')">Delete</button>
+                  <button type="button" class="btn btn-sm btn-danger" onclick='deleteUserProfile(${JSON.stringify(u).replace(/'/g, "&#39;")})'>Delete</button>
                 </div>`
               : `<span class="badge master">MASTER ADMIN (PROTECTED)</span>`
           }
@@ -1963,11 +2036,11 @@
     const id = document.getElementById('eu-id').value;
     const email = document.getElementById('eu-email').value;
     const fullName = document.getElementById('eu-name').value.trim();
-    const role = document.getElementById('eu-role').value;
+    const role = isMasterSession() ? document.getElementById('eu-role').value : 'user';
     const isActive = document.getElementById('eu-active').value === 'true';
 
     if (!id || !fullName) return toast('Name required', 'error');
-    if (role === 'admin' && profile.role !== 'master_admin') {
+    if (role === 'admin' && !isMasterSession()) {
       return toast('Only Master Admin can assign Admin role', 'error');
     }
 
@@ -2000,10 +2073,9 @@
   }
 
   async function quickToggleRole(id, email, fullName, currentRole, isActive) {
+    if (!isMasterSession()) return toast('Only Master Admin can change roles', 'error');
     const nextRole = currentRole === 'admin' ? 'user' : 'admin';
-    if (nextRole === 'admin' && profile.role !== 'master_admin') {
-      return toast('Only Master Admin can promote to Admin', 'error');
-    }
+
     const ok = await showConfirm(
       'Change User Role',
       `Kya aap ${fullName} ka role ${nextRole.toUpperCase()} karna chahte hain?`,
@@ -2042,25 +2114,135 @@
     toast(`Password reset link sent to ${email}`, 'success');
   }
 
-  async function deleteUserProfile(id, email) {
+  async function deleteUserProfile(u) {
+    if (!u || isMasterAdminUser(u)) return;
     const ok = await showConfirm(
       'Delete User Account',
-      `Kya aap permanently "${email}" ko delete karna chahte hain?`,
+      `Kya aap "${u.full_name}" (${u.email}) ko delete karna chahte hain? Log Master Admin ke paas record hoga.`,
       'Yes, Delete',
       true
     );
     if (!ok) return;
 
-    const { error } = await sb.from('profiles').delete().eq('id', id);
+    const { error } = await sb.from('profiles').delete().eq('id', u.id);
     if (error) return toast('Delete failed: ' + error.message, 'error');
+
+    // Record deletion log for Master Admin
+    await sb.from('user_deletion_logs').insert({
+      deleted_user_id: u.id,
+      deleted_email: u.email,
+      deleted_full_name: u.full_name,
+      deleted_role: u.role,
+      deleted_by_name: profile.full_name,
+      deleted_by_email: profile.email
+    });
 
     await syncUserToGoogleSheet({
       action: 'delete_user',
-      email
+      email: u.email
     });
 
-    toast('User deleted', 'success');
+    toast('User deleted & logged', 'success');
     loadUsers();
+    if (isMasterSession()) loadDeletionLogs();
+  }
+
+  async function loadDeletionLogs() {
+    if (!isMasterSession()) return;
+    const { data, error } = await sb
+      .from('user_deletion_logs')
+      .select('*')
+      .order('deleted_at', { ascending: false })
+      .limit(100);
+
+    if (error) return toast('Logs load error: ' + error.message, 'error');
+    deletionLogs = data || [];
+
+    const container = document.getElementById('deletion-logs-container');
+    if (!container) return;
+
+    container.innerHTML =
+      deletionLogs
+        .map((log) => {
+          const whenStr = log.deleted_at
+            ? new Date(log.deleted_at).toLocaleString()
+            : '-';
+          const existsNow = usersList.some(
+            (u) => String(u.email || '').toLowerCase() === String(log.deleted_email || '').toLowerCase()
+          );
+          return `
+        <div class="log-row-card">
+          <div>
+            <div><b>${escapeHtml(log.deleted_full_name || log.deleted_email)}</b> (${escapeHtml(log.deleted_email)}) • Role: <b>${escapeHtml((log.deleted_role || 'user').toUpperCase())}</b></div>
+            <div style="font-size:11.5px; color:#7f1d1d; margin-top:2px;">
+              Deleted by: <b>${escapeHtml(log.deleted_by_name || log.deleted_by_email || '-')}</b> • When: <b>${escapeHtml(whenStr)}</b>
+            </div>
+          </div>
+          <div class="user-actions">
+            ${
+              !existsNow
+                ? `<button type="button" class="btn btn-sm btn-success" onclick='restoreUserFromLog(${JSON.stringify(log).replace(/'/g, "&#39;")})'>Re-Activate</button>`
+                : `<span class="badge">ACTIVE IN LIST</span>`
+            }
+          </div>
+        </div>
+      `;
+        })
+        .join('') || '<p style="color:var(--muted);">No deletion logs.</p>';
+  }
+
+  async function restoreUserFromLog(log) {
+    if (!isMasterSession() || !log) return;
+    const ok = await showConfirm(
+      'Re-Activate User Profile',
+      `Kya aap "${log.deleted_email}" ko dobara ACTIVE profile list mein restore karna chahte hain?`,
+      'Re-Activate'
+    );
+    if (!ok) return;
+
+    const { error } = await sb.from('profiles').upsert(
+      {
+        id: log.deleted_user_id,
+        email: log.deleted_email,
+        full_name: log.deleted_full_name || log.deleted_email,
+        role: log.deleted_role === 'admin' ? 'admin' : 'user',
+        is_active: true,
+        created_by: profile.full_name,
+        created_by_email: profile.email.toLowerCase()
+      },
+      { onConflict: 'email' }
+    );
+
+    if (error) return toast('Restore failed: ' + error.message, 'error');
+
+    await syncUserToGoogleSheet({
+      action: 'upsert_user',
+      email: log.deleted_email,
+      full_name: log.deleted_full_name || log.deleted_email,
+      role: log.deleted_role === 'admin' ? 'admin' : 'user',
+      is_active: true,
+      created_by: profile.full_name
+    });
+
+    toast('User re-activated!', 'success');
+    await loadUsers();
+    await loadDeletionLogs();
+  }
+
+  async function clearDeletionLogs() {
+    if (!isMasterSession()) return;
+    const ok = await showConfirm(
+      'Clear All Deletion Logs',
+      'Kya aap saare user deletion logs clear karna chahte hain?',
+      'Clear Logs',
+      true
+    );
+    if (!ok) return;
+
+    const { error } = await sb.from('user_deletion_logs').delete().not('id', 'is', null);
+    if (error) return toast('Clear logs failed: ' + error.message, 'error');
+    toast('Deletion logs cleared', 'success');
+    loadDeletionLogs();
   }
 
   function escapeHtml(str) {
