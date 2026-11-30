@@ -58,6 +58,39 @@
       font-weight: 600;
     }
 
+    .combo-wrap {
+      position: relative;
+    }
+    .combo-dropdown {
+      position: absolute;
+      top: 100%;
+      left: 0;
+      right: 0;
+      background: #ffffff;
+      border: 1px solid var(--primary);
+      border-radius: 8px;
+      margin-top: 4px;
+      max-height: 190px;
+      overflow-y: auto;
+      z-index: 250;
+      box-shadow: 0 10px 24px rgba(15, 23, 42, 0.16);
+    }
+    .combo-option {
+      padding: 9px 12px;
+      font-size: 13.5px;
+      cursor: pointer;
+      border-bottom: 1px solid #f1f5f9;
+      color: var(--text);
+    }
+    .combo-option:last-child {
+      border-bottom: none;
+    }
+    .combo-option:hover {
+      background: #eff6ff;
+      color: var(--primary-dark);
+      font-weight: 600;
+    }
+
     .pass-wrap {
       position: relative;
       display: flex;
@@ -635,38 +668,43 @@
       <div class="card">
         <div class="card-header-row">
           <h2 id="form-title">1. Vendor, Warehouse, Invoice/PO & Entry</h2>
-          <span class="card-tag">STEP 1</span>
+          <div style="display:flex; gap:6px; align-items:center;">
+            <button type="button" class="btn btn-sm btn-outline" onclick="loadMasterFromSupabase(true)">Refresh Lists</button>
+            <span class="card-tag">STEP 1</span>
+          </div>
         </div>
 
         <div class="grid-2">
-          <div class="form-group">
+          <div class="form-group combo-wrap">
             <label>Vendor / Company Name *</label>
             <input
               type="text"
               id="f-vendor"
-              list="dl-vendor"
               autocomplete="off"
-              placeholder="Select or type Vendor, press Enter to lock"
+              placeholder="Click or type Vendor, press Enter to lock"
+              onfocus="openComboList('f-vendor')"
+              oninput="filterComboList('f-vendor')"
               onkeydown="handleLockableKeydown(event, 'f-vendor', 'Vendor')"
               ondblclick="unlockField('f-vendor')"
             />
-            <div id="hint-f-vendor" class="field-hint">Type or select from list, press Enter to save</div>
-            <datalist id="dl-vendor"></datalist>
+            <div id="dd-f-vendor" class="combo-dropdown hidden"></div>
+            <div id="hint-f-vendor" class="field-hint">Click/type to choose, Enter to lock, Double-click to edit</div>
           </div>
 
-          <div class="form-group">
+          <div class="form-group combo-wrap">
             <label>Warehouse Name *</label>
             <input
               type="text"
               id="f-warehouse"
-              list="dl-warehouse"
               autocomplete="off"
-              placeholder="Select or type Warehouse, press Enter to lock"
+              placeholder="Click or type Warehouse, press Enter to lock"
+              onfocus="openComboList('f-warehouse')"
+              oninput="filterComboList('f-warehouse')"
               onkeydown="handleLockableKeydown(event, 'f-warehouse', 'Warehouse')"
               ondblclick="unlockField('f-warehouse')"
             />
-            <div id="hint-f-warehouse" class="field-hint">Type or select from list, press Enter to save</div>
-            <datalist id="dl-warehouse"></datalist>
+            <div id="dd-f-warehouse" class="combo-dropdown hidden"></div>
+            <div id="hint-f-warehouse" class="field-hint">Click/type to choose, Enter to lock, Double-click to edit</div>
           </div>
         </div>
 
@@ -690,35 +728,36 @@
         </div>
 
         <div class="grid-2">
-          <div class="form-group">
+          <div class="form-group combo-wrap">
             <label>Material / Item Name *</label>
             <input
               type="text"
               id="f-item"
-              list="dl-item"
               autocomplete="off"
-              oninput="onItemInput()"
-              placeholder="Select or type Material, press Enter to lock"
+              placeholder="Click or type Material, press Enter to lock"
+              onfocus="openComboList('f-item')"
+              oninput="onItemInput(); filterComboList('f-item')"
               onkeydown="handleLockableKeydown(event, 'f-item', 'Material')"
               ondblclick="unlockField('f-item')"
             />
-            <div id="hint-f-item" class="field-hint">Type or select from list, press Enter to save</div>
-            <datalist id="dl-item"></datalist>
+            <div id="dd-f-item" class="combo-dropdown hidden"></div>
+            <div id="hint-f-item" class="field-hint">Click/type to choose, Enter to lock, Double-click to edit</div>
           </div>
 
-          <div class="form-group">
+          <div class="form-group combo-wrap">
             <label>Size *</label>
             <input
               type="text"
               id="f-size"
-              list="dl-size"
               autocomplete="off"
-              placeholder="Select or type Size, press Enter to lock"
+              placeholder="Click or type Size, press Enter to lock"
+              onfocus="openComboList('f-size')"
+              oninput="filterComboList('f-size')"
               onkeydown="handleLockableKeydown(event, 'f-size', 'Size')"
               ondblclick="unlockField('f-size')"
             />
-            <div id="hint-f-size" class="field-hint">Type or select from list, press Enter to save</div>
-            <datalist id="dl-size"></datalist>
+            <div id="dd-f-size" class="combo-dropdown hidden"></div>
+            <div id="hint-f-size" class="field-hint">Click/type to choose, Enter to lock, Double-click to edit</div>
           </div>
         </div>
 
@@ -881,7 +920,6 @@
       <div id="users-container"></div>
     </div>
 
-    <!-- Master Admin Only: User Deletion Audit Logs -->
     <div id="master-deletion-logs-card" class="card hidden">
       <div class="card-header-row">
         <h2>User Deletion Audit Logs</h2>
@@ -943,6 +981,7 @@
   let currentItem = null;
   let pendingEditRecord = null;
   let html5QrScanner = null;
+  let masterRealtimeChannel = null;
 
   function isMasterAdminUser(u) {
     return (
@@ -1011,9 +1050,79 @@
     });
   }
 
+  function getOptionsForField(fieldId) {
+    if (fieldId === 'f-vendor') return vendors || [];
+    if (fieldId === 'f-warehouse') return warehouses || [];
+    if (fieldId === 'f-item') return Object.keys(itemsMap || {});
+    if (fieldId === 'f-size') {
+      const itemVal = (document.getElementById('f-item')?.value || '').trim();
+      return (itemsMap && itemsMap[itemVal]) ? itemsMap[itemVal] : [];
+    }
+    return [];
+  }
+
+  function openComboList(fieldId) {
+    const inp = document.getElementById(fieldId);
+    if (!inp || inp.readOnly) return;
+    closeAllComboLists(fieldId);
+    filterComboList(fieldId);
+  }
+
+  function filterComboList(fieldId) {
+    const inp = document.getElementById(fieldId);
+    const dd = document.getElementById(`dd-${fieldId}`);
+    if (!inp || !dd || inp.readOnly) return;
+
+    const q = (inp.value || '').trim().toLowerCase();
+    const opts = getOptionsForField(fieldId).filter((o) =>
+      String(o).toLowerCase().includes(q)
+    );
+
+    if (!opts.length) {
+      dd.classList.add('hidden');
+      dd.innerHTML = '';
+      return;
+    }
+
+    dd.innerHTML = opts
+      .map((opt) => `<div class="combo-option" onmousedown="selectComboOption('${fieldId}', '${escapeAttr(opt)}')">${escapeHtml(opt)}</div>`)
+      .join('');
+    dd.classList.remove('hidden');
+  }
+
+  function selectComboOption(fieldId, val) {
+    const inp = document.getElementById(fieldId);
+    if (!inp) return;
+    inp.value = val;
+    if (fieldId === 'f-item') onItemInput();
+    closeAllComboLists();
+    const labelMap = {
+      'f-vendor': 'Vendor',
+      'f-warehouse': 'Warehouse',
+      'f-item': 'Material',
+      'f-size': 'Size'
+    };
+    lockField(fieldId, labelMap[fieldId] || 'Field');
+  }
+
+  function closeAllComboLists(exceptFieldId = '') {
+    ['f-vendor', 'f-warehouse', 'f-item', 'f-size'].forEach((id) => {
+      if (id === exceptFieldId) return;
+      const dd = document.getElementById(`dd-${id}`);
+      if (dd) dd.classList.add('hidden');
+    });
+  }
+
+  document.addEventListener('click', (e) => {
+    if (!e.target.closest('.combo-wrap')) {
+      closeAllComboLists();
+    }
+  });
+
   function handleLockableKeydown(e, fieldId, labelName) {
     if (e.key === 'Enter') {
       e.preventDefault();
+      closeAllComboLists();
       lockField(fieldId, labelName);
     }
   }
@@ -1063,12 +1172,13 @@
     inp.classList.remove('locked-input');
     const hint = document.getElementById(`hint-${fieldId}`);
     if (hint) {
-      hint.textContent = 'Type or select from list, press Enter to save';
+      hint.textContent = 'Click/type to choose, Enter to lock, Double-click to edit';
       hint.classList.remove('locked');
     }
     if (!silent) {
       inp.focus();
       inp.select();
+      openComboList(fieldId);
     }
   }
 
@@ -1303,14 +1413,30 @@
     showTab(profile ? 'create' : 'login');
   }
 
-  async function loadMasterFromSupabase() {
-    const [{ data: vData }, { data: iData }, { data: fData }] = await Promise.all([
+  async function loadMasterFromSupabase(showNotify = false) {
+    const [
+      { data: vData, error: vErr },
+      { data: wData, error: wErr },
+      { data: iData, error: iErr },
+      { data: fData, error: fErr }
+    ] = await Promise.all([
       sb.from('vendors_master').select('*').order('vendor_name'),
+      sb.from('warehouses_master').select('*').order('warehouse_name'),
       sb.from('items_master').select('*').order('item_name'),
       sb.from('custom_field_defs').select('*').order('sort_order')
     ]);
 
+    if (vErr || wErr || iErr || fErr) {
+      const errMsg = (vErr || wErr || iErr || fErr).message;
+      toast('Master list load error: ' + errMsg, 'error');
+      return;
+    }
+
     vendors = (vData || []).map((x) => x.vendor_name);
+    warehouses = (wData && wData.length > 0)
+      ? wData.map((x) => x.warehouse_name)
+      : ['Main Warehouse'];
+
     itemsMap = {};
     (iData || []).forEach((x) => {
       itemsMap[x.item_name] = x.sizes_list
@@ -1329,23 +1455,37 @@
         </div>
       `)
       .join('');
+
+    if (showNotify) {
+      toast(`Synced: ${vendors.length} Vendors, ${warehouses.length} Warehouses, ${Object.keys(itemsMap).length} Items`, 'success');
+    }
   }
 
   function syncDatalists() {
-    document.getElementById('dl-vendor').innerHTML =
-      vendors.map((v) => `<option value="${escapeAttr(v)}"></option>`).join('');
-    document.getElementById('dl-warehouse').innerHTML =
-      warehouses.map((w) => `<option value="${escapeAttr(w)}"></option>`).join('');
-    document.getElementById('dl-item').innerHTML =
-      Object.keys(itemsMap).map((k) => `<option value="${escapeAttr(k)}"></option>`).join('');
-    onItemInput();
+    ['f-vendor', 'f-warehouse', 'f-item', 'f-size'].forEach((id) => {
+      const dd = document.getElementById(`dd-${id}`);
+      if (dd && !dd.classList.contains('hidden')) {
+        filterComboList(id);
+      }
+    });
+  }
+
+  function subscribeMasterRealtime() {
+    if (masterRealtimeChannel) return;
+    masterRealtimeChannel = sb
+      .channel('master-lists-live')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'vendors_master' }, () => loadMasterFromSupabase(false))
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'warehouses_master' }, () => loadMasterFromSupabase(false))
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'items_master' }, () => loadMasterFromSupabase(false))
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'custom_field_defs' }, () => loadMasterFromSupabase(false))
+      .subscribe();
   }
 
   function onItemInput() {
-    const itemVal = document.getElementById('f-item').value.trim();
-    const sizes = itemsMap[itemVal] || [];
-    document.getElementById('dl-size').innerHTML =
-      sizes.map((s) => `<option value="${escapeAttr(s)}"></option>`).join('');
+    const sizeDd = document.getElementById('dd-f-size');
+    if (sizeDd && !sizeDd.classList.contains('hidden')) {
+      filterComboList('f-size');
+    }
   }
 
   async function checkSession(opts = {}) {
@@ -1385,6 +1525,7 @@
       profile = data;
       applyRoleUI();
       await loadMasterFromSupabase();
+      subscribeMasterRealtime();
 
       if (pendingEditRecord) {
         const rec = pendingEditRecord;
@@ -1432,7 +1573,6 @@
       document.getElementById('nav-list').classList.remove('hidden');
       document.getElementById('nav-login').classList.add('hidden');
 
-      // Local / Sub-User ('user') never gets Admin tab or options
       if (isMasterSession() || isAdminSession()) {
         document.getElementById('nav-admin').classList.remove('hidden');
         document.getElementById('opt-admin').disabled = !isMasterSession();
@@ -1975,7 +2115,6 @@
     if (isMasterSession()) {
       usersList = allRows;
     } else {
-      // Admin only sees sub-users created by this admin
       const myEmail = String(profile.email || '').trim().toLowerCase();
       usersList = allRows.filter(
         (u) =>
@@ -2127,8 +2266,7 @@
     const { error } = await sb.from('profiles').delete().eq('id', u.id);
     if (error) return toast('Delete failed: ' + error.message, 'error');
 
-    // Record deletion log for Master Admin
-    await sb.from('user_deletion_logs').insert({
+    const { error: logErr } = await sb.from('user_deletion_logs').insert({
       deleted_user_id: u.id,
       deleted_email: u.email,
       deleted_full_name: u.full_name,
@@ -2136,6 +2274,9 @@
       deleted_by_name: profile.full_name,
       deleted_by_email: profile.email
     });
+    if (logErr) {
+      toast('Deleted, par log save error: ' + logErr.message, 'error');
+    }
 
     await syncUserToGoogleSheet({
       action: 'delete_user',
@@ -2143,8 +2284,8 @@
     });
 
     toast('User deleted & logged', 'success');
-    loadUsers();
-    if (isMasterSession()) loadDeletionLogs();
+    await loadUsers();
+    if (isMasterSession()) await loadDeletionLogs();
   }
 
   async function loadDeletionLogs() {
