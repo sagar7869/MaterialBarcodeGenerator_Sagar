@@ -32,7 +32,7 @@
       margin: 0;
       background: var(--bg);
       color: var(--text);
-      padding-bottom: 84px;
+      padding-bottom: 32px;
     }
 
     #toast-wrap {
@@ -97,6 +97,34 @@
     }
     .badge.admin {
       background: #1d4ed8;
+    }
+
+    nav.top-nav {
+      background: #ffffff;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      gap: 6px;
+      padding: 8px 12px;
+      overflow-x: auto;
+      position: sticky;
+      top: 56px;
+      z-index: 99;
+    }
+    .nav-btn {
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      color: var(--muted);
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+      padding: 7px 14px;
+      border-radius: 8px;
+      white-space: nowrap;
+    }
+    .nav-btn.active {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #ffffff;
     }
 
     .container {
@@ -182,19 +210,18 @@
     }
     textarea {
       resize: vertical;
-      min-height: 68px;
+      min-height: 64px;
     }
     input:focus, select:focus, textarea:focus {
       border-color: var(--primary);
       box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
     }
 
-    .custom-add-row {
+    .lookup-row {
       display: flex;
-      gap: 6px;
-      margin-top: 6px;
+      gap: 8px;
     }
-    .custom-add-row input {
+    .lookup-row input {
       flex: 1;
     }
 
@@ -230,30 +257,6 @@
     .btn-sm {
       padding: 6px 10px;
       font-size: 12px;
-    }
-
-    nav.bottom-nav {
-      position: fixed;
-      bottom: 0;
-      left: 0;
-      right: 0;
-      background: #fff;
-      border-top: 1px solid var(--border);
-      display: flex;
-      justify-content: space-around;
-      padding: 8px 0;
-      z-index: 100;
-    }
-    .nav-btn {
-      background: none;
-      border: none;
-      color: var(--muted);
-      font-size: 11.5px;
-      font-weight: 600;
-      cursor: pointer;
-    }
-    .nav-btn.active {
-      color: var(--primary);
     }
 
     .detail-row {
@@ -294,15 +297,16 @@
       border-radius: 6px;
       font-weight: 600;
     }
-    .redirect-note {
+    .plain-text-box {
       margin-top: 10px;
       background: #fff;
       border: 1px solid #cbd5e1;
       border-radius: 8px;
       padding: 8px 10px;
+      text-align: left;
       font-size: 11.5px;
       color: #334155;
-      word-break: break-all;
+      white-space: pre-line;
     }
     .hidden {
       display: none !important;
@@ -372,7 +376,7 @@
 
 <header>
   <div>
-    <h1>MMS Smart QR & Barcode</h1>
+    <h1>MMS QR & Barcode Creator</h1>
     <small id="user-sub" style="color:#94a3b8; font-size:11px;">Inventory Sticker Portal</small>
   </div>
   <div style="display:flex; align-items:center; gap:8px;">
@@ -381,29 +385,58 @@
   </div>
 </header>
 
+<nav class="top-nav">
+  <button class="nav-btn hidden" id="nav-create" onclick="showTab('create')">Create</button>
+  <button class="nav-btn hidden" id="nav-list" onclick="showTab('list')">Records</button>
+  <button class="nav-btn hidden" id="nav-admin" onclick="showTab('admin')">Admin</button>
+  <button class="nav-btn active" id="nav-login" onclick="showTab('login')">Account</button>
+</nav>
+
 <div class="container">
 
-  <!-- Public Data View when scanned (?view=STK-...) -->
+  <!-- Barcode Serial Lookup Card (Works anytime; Enter submits) -->
+  <div class="card">
+    <div class="card-header-row">
+      <h2>Barcode Serial Lookup & Edit</h2>
+      <span class="card-tag">1D SERIAL</span>
+    </div>
+    <div class="lookup-row">
+      <input
+        type="text"
+        id="serial-lookup-input"
+        placeholder="Scan or enter Barcode Serial (e.g. STK-1234567) and press Enter"
+        onkeydown="if(event.key==='Enter'){ event.preventDefault(); lookupSerial(this.value); }"
+      />
+      <button
+        type="button"
+        class="btn btn-outline"
+        style="width:auto;"
+        onclick="lookupSerial(document.getElementById('serial-lookup-input').value)"
+      >Find</button>
+    </div>
+  </div>
+
+  <!-- Record View (Scanned / Looked Up Data + Edit / Login-to-Edit) -->
   <section id="tab-view" class="hidden">
     <div class="card">
       <div class="card-header-row">
         <h2 id="pub-view-title">Sticker Details</h2>
-        <span class="card-tag">LIVE DATA</span>
+        <span class="card-tag">RECORD DATA</span>
       </div>
       <div id="pub-view-rows"></div>
-      <div style="margin-top:14px; display:flex; gap:8px;">
-        <button type="button" id="pub-edit-btn" class="btn btn-primary hidden" onclick="editFromPublicView()">Edit This Sticker</button>
-        <button type="button" class="btn btn-outline" onclick="exitPublicView()">Back to Portal</button>
+      <div style="margin-top:14px; display:flex; gap:8px; flex-wrap:wrap;">
+        <button type="button" id="pub-edit-btn" class="btn btn-primary hidden" style="width:auto;" onclick="editCurrentRecord()">Edit This Sticker</button>
+        <button type="button" id="pub-login-edit-btn" class="btn btn-primary hidden" style="width:auto;" onclick="promptLoginForEdit()">Login to Edit</button>
+        <button type="button" class="btn btn-outline" onclick="closeViewTab()">Close</button>
       </div>
     </div>
   </section>
 
   <!-- Create / Edit Sticker -->
   <section id="tab-create" class="hidden">
-    <form id="sticker-form" onsubmit="saveSticker(event)">
+    <form id="sticker-form" onsubmit="saveSticker(event)" onkeydown="handleFormEnter(event)">
       <input type="hidden" id="edit-id" />
 
-      <!-- Card 1: Vendor, Warehouse & Entry Date -->
       <div class="card">
         <div class="card-header-row">
           <h2 id="form-title">1. Vendor, Warehouse & Entry Details</h2>
@@ -413,20 +446,14 @@
         <div class="grid-3">
           <div class="form-group">
             <label>Vendor / Company Name *</label>
-            <select id="f-vendor" onchange="onSelectChange('f-vendor', 'f-vendor-box')"></select>
-            <div id="f-vendor-box" class="custom-add-row hidden">
-              <input type="text" id="f-vendor-custom" placeholder="Type new Vendor Name..." />
-              <button type="button" class="btn btn-sm btn-outline" onclick="addCustomOption('f-vendor', 'f-vendor-custom', 'f-vendor-box', 'vendor')">Add</button>
-            </div>
+            <input type="text" id="f-vendor" list="dl-vendor" autocomplete="off" placeholder="Select or type Vendor" />
+            <datalist id="dl-vendor"></datalist>
           </div>
 
           <div class="form-group">
             <label>Warehouse Name *</label>
-            <select id="f-warehouse" onchange="onSelectChange('f-warehouse', 'f-warehouse-box')"></select>
-            <div id="f-warehouse-box" class="custom-add-row hidden">
-              <input type="text" id="f-warehouse-custom" placeholder="Type Warehouse Name..." />
-              <button type="button" class="btn btn-sm btn-outline" onclick="addCustomOption('f-warehouse', 'f-warehouse-custom', 'f-warehouse-box', 'warehouse')">Add</button>
-            </div>
+            <input type="text" id="f-warehouse" list="dl-warehouse" autocomplete="off" placeholder="Select or type Warehouse" />
+            <datalist id="dl-warehouse"></datalist>
           </div>
 
           <div class="form-group">
@@ -436,7 +463,6 @@
         </div>
       </div>
 
-      <!-- Card 2: Material, Size, Bags & Lot -->
       <div class="card">
         <div class="card-header-row">
           <h2>2. Material, Size, Bags & Batch</h2>
@@ -446,20 +472,14 @@
         <div class="grid-2">
           <div class="form-group">
             <label>Material / Item Name *</label>
-            <select id="f-item" onchange="onItemChange()"></select>
-            <div id="f-item-box" class="custom-add-row hidden">
-              <input type="text" id="f-item-custom" placeholder="Type new Material Name..." />
-              <button type="button" class="btn btn-sm btn-outline" onclick="addCustomItem()">Add</button>
-            </div>
+            <input type="text" id="f-item" list="dl-item" autocomplete="off" oninput="onItemInput()" placeholder="Select or type Material" />
+            <datalist id="dl-item"></datalist>
           </div>
 
           <div class="form-group">
-            <label>Size (Item-Wise) *</label>
-            <select id="f-size" onchange="onSelectChange('f-size', 'f-size-box')"></select>
-            <div id="f-size-box" class="custom-add-row hidden">
-              <input type="text" id="f-size-custom" placeholder="Type new Size..." />
-              <button type="button" class="btn btn-sm btn-outline" onclick="addCustomSize()">Add</button>
-            </div>
+            <label>Size *</label>
+            <input type="text" id="f-size" list="dl-size" autocomplete="off" placeholder="Select or type Size" />
+            <datalist id="dl-size"></datalist>
           </div>
         </div>
 
@@ -494,16 +514,16 @@
       </div>
     </form>
 
-    <!-- Card 3: Preview & Print HD A4 Stickers -->
+    <!-- Preview & Print HD A4 Stickers -->
     <div id="print-card" class="card hidden">
       <div class="card-header-row">
         <h2>3. Preview & Print HD A4 Stickers</h2>
-        <span class="card-tag">SERIAL REDIRECT</span>
+        <span class="card-tag">QR TEXT + 1D SERIAL</span>
       </div>
 
       <div class="grid-2">
         <div class="form-group">
-          <label>Select Code Mode (Screen + Print)</label>
+          <label>Code Mode (Screen + Print)</label>
           <select id="p-type" onchange="renderPreviewCodes()">
             <option value="both">QR + Barcode Both</option>
             <option value="qr">QR Code Only</option>
@@ -512,7 +532,7 @@
         </div>
         <div class="form-group">
           <label>Sticker Count on A4</label>
-          <input type="number" id="p-qty" value="24" min="1" max="200" />
+          <input type="number" id="p-qty" value="24" min="1" max="200" onkeydown="if(event.key==='Enter'){ event.preventDefault(); printSheet(); }" />
         </div>
       </div>
 
@@ -528,7 +548,7 @@
           <svg id="prev-bar"></svg>
         </div>
 
-        <div id="prev-redirect-info" class="redirect-note"></div>
+        <div id="prev-qr-text" class="plain-text-box"></div>
       </div>
 
       <button type="button" class="btn btn-primary" onclick="printSheet()">Print A4 Sheet</button>
@@ -546,13 +566,14 @@
     </div>
   </section>
 
-  <!-- Admin -->
+  <!-- Admin (Create User Card at Top) -->
   <section id="tab-admin" class="hidden">
     <div class="card">
       <div class="card-header-row">
         <h2>Create Sub-User / Admin Account</h2>
+        <span class="card-tag">USER ACCESS</span>
       </div>
-      <form onsubmit="createUser(event)">
+      <form onsubmit="createUser(event)" onkeydown="handleFormEnter(event)">
         <div class="grid-2">
           <div class="form-group">
             <label>Full Name *</label>
@@ -594,7 +615,7 @@
       <div class="card-header-row">
         <h2>Account Login</h2>
       </div>
-      <form onsubmit="loginUser(event)">
+      <form onsubmit="loginUser(event)" onkeydown="handleFormEnter(event)">
         <div class="form-group">
           <label>Email</label>
           <input type="email" id="l-email" required />
@@ -613,13 +634,6 @@
 
 <div id="print-sheet"></div>
 
-<nav class="bottom-nav">
-  <button class="nav-btn hidden" id="nav-create" onclick="showTab('create')">Create</button>
-  <button class="nav-btn hidden" id="nav-list" onclick="showTab('list')">Records</button>
-  <button class="nav-btn hidden" id="nav-admin" onclick="showTab('admin')">Admin</button>
-  <button class="nav-btn active" id="nav-login" onclick="showTab('login')">Account</button>
-</nav>
-
 <script>
   const SUPABASE_URL = 'https://ygklatjctpippghbnryy.supabase.co';
   const SUPABASE_ANON_KEY = 'sb_publishable_jSlKyMO4ZUwaW5HZoL6bZA_4B3GRzIX';
@@ -632,7 +646,7 @@
   let dynFields = [];
   let records = [];
   let currentItem = null;
-  let publicViewActive = false;
+  let pendingEditRecord = null;
 
   function toast(msg, type = 'info') {
     const wrap = document.getElementById('toast-wrap');
@@ -646,6 +660,16 @@
     }, 3500);
   }
 
+  function handleFormEnter(e) {
+    if (e.key === 'Enter' && e.target.tagName !== 'TEXTAREA') {
+      const form = e.currentTarget;
+      if (typeof form.requestSubmit === 'function') {
+        e.preventDefault();
+        form.requestSubmit();
+      }
+    }
+  }
+
   window.addEventListener('DOMContentLoaded', async () => {
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.register('./sw.js').catch(() => {});
@@ -653,44 +677,41 @@
     document.getElementById('f-entry').valueAsDate = new Date();
 
     const params = new URLSearchParams(window.location.search);
-    const viewId = params.get('view') || params.get('id');
+    const paramId = params.get('view') || params.get('id');
 
-    await checkSession({ stayOnPublicView: Boolean(viewId) });
+    await checkSession({ stayOnView: Boolean(paramId) });
 
-    if (viewId) {
-      publicViewActive = true;
-      await openPublicDataView(viewId);
+    if (paramId) {
+      document.getElementById('serial-lookup-input').value = paramId;
+      await lookupSerial(paramId);
     }
   });
 
-  function getRedirectUrlForSerial(serialId) {
-    const baseUrl = `${window.location.origin}${window.location.pathname}`;
-    return `${baseUrl}?view=${encodeURIComponent(serialId)}`;
-  }
+  async function lookupSerial(rawId) {
+    const serialId = String(rawId || '').trim();
+    if (!serialId) return toast('Serial number enter karein', 'error');
 
-  async function openPublicDataView(serialId) {
     showTab('view');
     document.getElementById('pub-view-title').textContent = `Serial: ${serialId}`;
-    document.getElementById('pub-view-rows').innerHTML = '<p style="color:var(--muted);">Loading details...</p>';
+    document.getElementById('pub-view-rows').innerHTML = '<p style="color:var(--muted);">Loading record...</p>';
 
     const { data, error } = await sb
       .from('stickers')
       .select('*')
-      .eq('id', serialId.trim())
+      .eq('id', serialId)
       .maybeSingle();
 
     if (error || !data) {
+      currentItem = null;
+      document.getElementById('pub-edit-btn').classList.add('hidden');
+      document.getElementById('pub-login-edit-btn').classList.add('hidden');
       document.getElementById('pub-view-rows').innerHTML =
-        `<p style="color:var(--danger); font-weight:600;">No sticker record found for ${escapeHtml(serialId)}.</p>`;
+        `<p style="color:var(--danger); font-weight:600;">No record found for ${escapeHtml(serialId)}.</p>`;
       return;
     }
 
     currentItem = data;
-    if (profile) {
-      document.getElementById('pub-edit-btn').classList.remove('hidden');
-    } else {
-      document.getElementById('pub-edit-btn').classList.add('hidden');
-    }
+    updateViewActionButtons();
 
     const wh = getWarehouseFromItem(data);
     const bags = getBagsFromItem(data);
@@ -718,18 +739,36 @@
     document.getElementById('pub-view-rows').innerHTML = html;
   }
 
-  function editFromPublicView() {
-    if (!currentItem || !profile) return;
-    publicViewActive = false;
-    openEditMode();
+  function updateViewActionButtons() {
+    const editBtn = document.getElementById('pub-edit-btn');
+    const loginEditBtn = document.getElementById('pub-login-edit-btn');
+    if (!currentItem) {
+      editBtn.classList.add('hidden');
+      loginEditBtn.classList.add('hidden');
+      return;
+    }
+    if (profile) {
+      editBtn.classList.remove('hidden');
+      loginEditBtn.classList.add('hidden');
+    } else {
+      editBtn.classList.add('hidden');
+      loginEditBtn.classList.remove('hidden');
+    }
   }
 
-  function exitPublicView() {
-    publicViewActive = false;
-    try {
-      const cleanUrl = `${window.location.origin}${window.location.pathname}`;
-      window.history.replaceState({}, '', cleanUrl);
-    } catch (e) {}
+  function promptLoginForEdit() {
+    if (!currentItem) return;
+    pendingEditRecord = currentItem;
+    showTab('login');
+    toast('Login karte hi yeh sticker edit ke liye khul jayega', 'info');
+  }
+
+  function editCurrentRecord() {
+    if (!currentItem || !profile) return;
+    openEditMode(currentItem);
+  }
+
+  function closeViewTab() {
     showTab(profile ? 'create' : 'login');
   }
 
@@ -749,9 +788,7 @@
     });
     dynFields = fData || [];
 
-    rebuildVendorSelect();
-    rebuildWarehouseSelect();
-    rebuildItemSelect();
+    syncDatalists();
 
     document.getElementById('dyn-fields').innerHTML = dynFields
       .map((f) => `
@@ -763,154 +800,21 @@
       .join('');
   }
 
-  function rebuildVendorSelect(selectedVal = '') {
-    const vSel = document.getElementById('f-vendor');
-    vSel.innerHTML =
-      '<option value="">-- Select Vendor --</option>' +
-      vendors.map((v) => `<option value="${escapeAttr(v)}">${escapeHtml(v)}</option>`).join('') +
-      '<option value="__CUSTOM__">+ Type / Add Temporary Vendor</option>';
-    if (selectedVal && vendors.includes(selectedVal)) vSel.value = selectedVal;
-    onSelectChange('f-vendor', 'f-vendor-box');
+  function syncDatalists() {
+    document.getElementById('dl-vendor').innerHTML =
+      vendors.map((v) => `<option value="${escapeAttr(v)}"></option>`).join('');
+    document.getElementById('dl-warehouse').innerHTML =
+      warehouses.map((w) => `<option value="${escapeAttr(w)}"></option>`).join('');
+    document.getElementById('dl-item').innerHTML =
+      Object.keys(itemsMap).map((k) => `<option value="${escapeAttr(k)}"></option>`).join('');
+    onItemInput();
   }
 
-  function rebuildWarehouseSelect(selectedVal = '') {
-    const wSel = document.getElementById('f-warehouse');
-    wSel.innerHTML =
-      '<option value="">-- Select Warehouse --</option>' +
-      warehouses.map((w) => `<option value="${escapeAttr(w)}">${escapeHtml(w)}</option>`).join('') +
-      '<option value="__CUSTOM__">+ Type / Add Temporary Warehouse</option>';
-    if (selectedVal && warehouses.includes(selectedVal)) {
-      wSel.value = selectedVal;
-    } else if (!selectedVal && warehouses.length > 0) {
-      wSel.value = warehouses[0];
-    }
-    onSelectChange('f-warehouse', 'f-warehouse-box');
-  }
-
-  function rebuildItemSelect(selectedVal = '') {
-    const iSel = document.getElementById('f-item');
-    iSel.innerHTML =
-      '<option value="">-- Select Material / Item --</option>' +
-      Object.keys(itemsMap).map((k) => `<option value="${escapeAttr(k)}">${escapeHtml(k)}</option>`).join('') +
-      '<option value="__CUSTOM__">+ Type / Add Temporary Material</option>';
-    if (selectedVal && Object.prototype.hasOwnProperty.call(itemsMap, selectedVal)) {
-      iSel.value = selectedVal;
-    }
-    onItemChange();
-  }
-
-  function onSelectChange(selId, boxId) {
-    const sel = document.getElementById(selId);
-    const box = document.getElementById(boxId);
-    const isCustom = sel.value === '__CUSTOM__';
-    box.classList.toggle('hidden', !isCustom);
-    const inp = box.querySelector('input');
-    if (inp && isCustom) inp.focus();
-  }
-
-  function addCustomOption(selId, inpId, boxId, kind) {
-    const val = document.getElementById(inpId).value.trim();
-    if (!val) return toast('Pehle naam likhein', 'error');
-
-    if (kind === 'vendor') {
-      if (!vendors.includes(val)) vendors.unshift(val);
-      rebuildVendorSelect(val);
-    } else if (kind === 'warehouse') {
-      if (!warehouses.includes(val)) warehouses.unshift(val);
-      rebuildWarehouseSelect(val);
-    }
-    document.getElementById(inpId).value = '';
-    document.getElementById(boxId).classList.add('hidden');
-    toast(`"${val}" dropdown mein temporary add ho gaya`, 'success');
-  }
-
-  function addCustomItem() {
-    const val = document.getElementById('f-item-custom').value.trim();
-    if (!val) return toast('Pehle material name likhein', 'error');
-    if (!Object.prototype.hasOwnProperty.call(itemsMap, val)) {
-      itemsMap[val] = [];
-    }
-    document.getElementById('f-item-custom').value = '';
-    document.getElementById('f-item-box').classList.add('hidden');
-    rebuildItemSelect(val);
-    toast(`Material "${val}" temporary add ho gaya`, 'success');
-  }
-
-  function addCustomSize() {
-    const val = document.getElementById('f-size-custom').value.trim();
-    if (!val) return toast('Pehle size likhein', 'error');
-    const itemVal = getResolvedItem();
-    if (itemVal) {
-      if (!itemsMap[itemVal]) itemsMap[itemVal] = [];
-      if (!itemsMap[itemVal].includes(val)) itemsMap[itemVal].unshift(val);
-    }
-    const sizeSel = document.getElementById('f-size');
+  function onItemInput() {
+    const itemVal = document.getElementById('f-item').value.trim();
     const sizes = itemsMap[itemVal] || [];
-    sizeSel.innerHTML =
-      '<option value="">-- Select Size --</option>' +
-      sizes.map((s) => `<option value="${escapeAttr(s)}">${escapeHtml(s)}</option>`).join('') +
-      '<option value="__CUSTOM__">+ Type / Add Temporary Size</option>';
-    sizeSel.value = val;
-    document.getElementById('f-size-custom').value = '';
-    document.getElementById('f-size-box').classList.add('hidden');
-    toast(`Size "${val}" temporary add ho gaya`, 'success');
-  }
-
-  function getResolvedItem() {
-    const v = document.getElementById('f-item').value;
-    if (v === '__CUSTOM__') {
-      const typed = document.getElementById('f-item-custom').value.trim();
-      if (typed && !Object.prototype.hasOwnProperty.call(itemsMap, typed)) {
-        itemsMap[typed] = [];
-      }
-      return typed;
-    }
-    return v;
-  }
-
-  function onItemChange() {
-    const itemSel = document.getElementById('f-item');
-    const itemBox = document.getElementById('f-item-box');
-    const isCustomItem = itemSel.value === '__CUSTOM__';
-    itemBox.classList.toggle('hidden', !isCustomItem);
-    const customInp = document.getElementById('f-item-custom');
-
-    const activeKey = isCustomItem ? customInp.value.trim() : itemSel.value;
-    const sizes = itemsMap[activeKey] || [];
-    const sizeSel = document.getElementById('f-size');
-    sizeSel.innerHTML =
-      '<option value="">-- Select Size --</option>' +
-      sizes.map((s) => `<option value="${escapeAttr(s)}">${escapeHtml(s)}</option>`).join('') +
-      '<option value="__CUSTOM__">+ Type / Add Temporary Size</option>';
-    onSelectChange('f-size', 'f-size-box');
-  }
-
-  function getResolvedValue(selId, customInpId, collectionArr, kind) {
-    const v = document.getElementById(selId).value;
-    if (v === '__CUSTOM__') {
-      const typed = document.getElementById(customInpId).value.trim();
-      if (typed && collectionArr && !collectionArr.includes(typed)) {
-        collectionArr.unshift(typed);
-        if (kind === 'vendor') rebuildVendorSelect(typed);
-        if (kind === 'warehouse') rebuildWarehouseSelect(typed);
-      }
-      return typed;
-    }
-    return v;
-  }
-
-  function getResolvedSize() {
-    const v = document.getElementById('f-size').value;
-    if (v === '__CUSTOM__') {
-      const typed = document.getElementById('f-size-custom').value.trim();
-      const itemVal = getResolvedItem();
-      if (typed && itemVal) {
-        if (!itemsMap[itemVal]) itemsMap[itemVal] = [];
-        if (!itemsMap[itemVal].includes(typed)) itemsMap[itemVal].unshift(typed);
-      }
-      return typed;
-    }
-    return v;
+    document.getElementById('dl-size').innerHTML =
+      sizes.map((s) => `<option value="${escapeAttr(s)}"></option>`).join('');
   }
 
   async function checkSession(opts = {}) {
@@ -918,7 +822,7 @@
     if (!session) {
       profile = null;
       applyRoleUI();
-      if (!opts.stayOnPublicView) showTab('login');
+      if (!opts.stayOnView) showTab('login');
       return;
     }
 
@@ -932,7 +836,7 @@
       await sb.auth.signOut();
       profile = null;
       applyRoleUI();
-      if (!opts.stayOnPublicView) showTab('login');
+      if (!opts.stayOnView) showTab('login');
       toast('Profile Error: ' + error.message, 'error');
       return;
     }
@@ -941,7 +845,7 @@
       await sb.auth.signOut();
       profile = null;
       applyRoleUI();
-      if (!opts.stayOnPublicView) showTab('login');
+      if (!opts.stayOnView) showTab('login');
       toast('No profile row found for UID: ' + session.user.id, 'error');
       return;
     }
@@ -950,7 +854,7 @@
       await sb.auth.signOut();
       profile = null;
       applyRoleUI();
-      if (!opts.stayOnPublicView) showTab('login');
+      if (!opts.stayOnView) showTab('login');
       toast('Account disabled or blocked. Contact admin.', 'error');
       return;
     }
@@ -958,7 +862,15 @@
     profile = data;
     applyRoleUI();
     await loadMasterFromSupabase();
-    if (!opts.stayOnPublicView) showTab('create');
+
+    if (pendingEditRecord) {
+      const rec = pendingEditRecord;
+      pendingEditRecord = null;
+      openEditMode(rec);
+      return;
+    }
+
+    if (!opts.stayOnView) showTab('create');
   }
 
   function applyRoleUI() {
@@ -983,9 +895,6 @@
       document.getElementById('nav-create').classList.remove('hidden');
       document.getElementById('nav-list').classList.remove('hidden');
       document.getElementById('nav-login').classList.add('hidden');
-      if (publicViewActive && currentItem) {
-        document.getElementById('pub-edit-btn').classList.remove('hidden');
-      }
 
       if (profile.role === 'master_admin' || profile.role === 'admin') {
         document.getElementById('nav-admin').classList.remove('hidden');
@@ -1002,20 +911,23 @@
       authBtn.textContent = 'Login';
       authBtn.className = 'btn btn-sm btn-primary';
       authBtn.onclick = () => showTab('login');
-      ['nav-create', 'nav-list', 'nav-admin', 'pub-edit-btn'].forEach((id) =>
+      ['nav-create', 'nav-list', 'nav-admin'].forEach((id) =>
         document.getElementById(id).classList.add('hidden')
       );
       document.getElementById('nav-login').classList.remove('hidden');
     }
+    updateViewActionButtons();
   }
 
   function showTab(name) {
     ['view', 'create', 'list', 'admin', 'login'].forEach((t) => {
-      document.getElementById(`tab-${t}`).classList.add('hidden');
+      const sec = document.getElementById(`tab-${t}`);
+      if (sec) sec.classList.add('hidden');
       const n = document.getElementById(`nav-${t}`);
       if (n) n.classList.remove('active');
     });
-    document.getElementById(`tab-${name}`).classList.remove('hidden');
+    const activeSec = document.getElementById(`tab-${name}`);
+    if (activeSec) activeSec.classList.remove('hidden');
     const activeNav = document.getElementById(`nav-${name}`);
     if (activeNav) activeNav.classList.add('active');
     if (name === 'list' && profile) loadRecords();
@@ -1044,9 +956,11 @@
       return;
     }
     await checkSession();
-    if (profile) {
+    if (profile && !pendingEditRecord) {
       toast(`Logged in as ${profile.full_name}`, 'success');
-      showTab('create');
+      if (document.getElementById('edit-id').value) {
+        showTab('create');
+      }
     }
   }
 
@@ -1055,10 +969,10 @@
     if (!profile) return toast('Pehle login karein', 'error');
 
     const btn = document.getElementById('save-sticker-btn');
-    const vendorName = getResolvedValue('f-vendor', 'f-vendor-custom', vendors, 'vendor');
-    const warehouseName = getResolvedValue('f-warehouse', 'f-warehouse-custom', warehouses, 'warehouse');
-    const materialName = getResolvedItem();
-    const sizeDim = getResolvedSize();
+    const vendorName = document.getElementById('f-vendor').value.trim();
+    const warehouseName = document.getElementById('f-warehouse').value.trim() || 'Main Warehouse';
+    const materialName = document.getElementById('f-item').value.trim();
+    const sizeDim = document.getElementById('f-size').value.trim();
     const bagsRaw = document.getElementById('f-bags').value.trim();
     const bagsInLot = parseInt(bagsRaw, 10);
     const lotBatchNo = document.getElementById('f-lot').value.trim();
@@ -1066,12 +980,18 @@
     const entryDate = document.getElementById('f-entry').value || new Date().toISOString().slice(0, 10);
     const expiryDate = document.getElementById('f-expiry').value || null;
 
-    if (!vendorName) return toast('Vendor / Company Name select ya type karein', 'error');
-    if (!warehouseName) return toast('Warehouse Name select ya type karein', 'error');
-    if (!materialName) return toast('Material / Item Name select ya type karein', 'error');
-    if (!sizeDim) return toast('Size select ya type karein', 'error');
-    if (!bagsRaw || isNaN(bagsInLot) || bagsInLot < 1) return toast('Lot mein kitne bags hain (1 ya zyada) likhein', 'error');
+    if (!vendorName) return toast('Vendor / Company Name likhein ya chunein', 'error');
+    if (!warehouseName) return toast('Warehouse Name likhein ya chunein', 'error');
+    if (!materialName) return toast('Material / Item Name likhein ya chunein', 'error');
+    if (!sizeDim) return toast('Size likhein ya chunein', 'error');
+    if (!bagsRaw || isNaN(bagsInLot) || bagsInLot < 1) return toast('Lot mein kitne bags hain likhein', 'error');
     if (!lotBatchNo) return toast('Lot / Batch Number likhein', 'error');
+
+    if (!vendors.includes(vendorName)) vendors.unshift(vendorName);
+    if (!warehouses.includes(warehouseName)) warehouses.unshift(warehouseName);
+    if (!Object.prototype.hasOwnProperty.call(itemsMap, materialName)) itemsMap[materialName] = [];
+    if (!itemsMap[materialName].includes(sizeDim)) itemsMap[materialName].unshift(sizeDim);
+    syncDatalists();
 
     const editId = document.getElementById('edit-id').value;
     const isEdit = Boolean(editId);
@@ -1132,6 +1052,7 @@
 
       const savedRecord = res.data || fullPayload;
       currentItem = savedRecord;
+      document.getElementById('serial-lookup-input').value = savedRecord.id;
       showPreview(savedRecord);
       toast(
         isEdit ? 'Updated! QR & Barcode ready.' : 'Saved! QR & Barcode generated.',
@@ -1154,13 +1075,39 @@
     return item.bags_in_lot ?? item.extra_fields?.bags_in_lot ?? '-';
   }
 
+  // Plain text data directly inside QR code (no URL)
+  function buildQrPlainText(item) {
+    const wh = getWarehouseFromItem(item);
+    const bags = getBagsFromItem(item);
+    const lines = [
+      `Serial: ${item.id}`,
+      `Vendor: ${item.vendor_name}`,
+      `Warehouse: ${wh}`,
+      `Material: ${item.material_company}`,
+      `Size: ${item.size_dim}`,
+      `Bags: ${bags}`,
+      `Batch: ${item.lot_batch_no}`,
+      `Entry Date: ${item.entry_date || '-'}`
+    ];
+    if (item.expiry_date) lines.push(`Expiry: ${item.expiry_date}`);
+    if (item.description) lines.push(`Desc: ${item.description}`);
+
+    if (item.extra_fields) {
+      for (const [k, v] of Object.entries(item.extra_fields)) {
+        if (k === 'warehouse_name' || k === 'bags_in_lot' || !v) continue;
+        lines.push(`${k}: ${v}`);
+      }
+    }
+    return lines.join('\n');
+  }
+
   function showPreview(item) {
     document.getElementById('print-card').classList.remove('hidden');
     document.getElementById('prev-title').textContent = `${item.id} | ${item.material_company} (${item.size_dim})`;
     document.getElementById('prev-sub').textContent =
       `Vendor: ${item.vendor_name} • WH: ${getWarehouseFromItem(item)} • Bags: ${getBagsFromItem(item)} • Batch: ${item.lot_batch_no}`;
-    document.getElementById('prev-redirect-info').textContent =
-      `Scan Redirect URL (Public Data View): ${getRedirectUrlForSerial(item.id)}  |  1D Barcode Serial: ${item.id}`;
+    document.getElementById('prev-qr-text').textContent =
+      `QR Plain Text Data:\n${buildQrPlainText(item)}\n\n1D Barcode Serial: ${item.id}`;
     renderPreviewCodes();
     document.getElementById('print-card').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   }
@@ -1177,23 +1124,20 @@
     qrWrap.classList.toggle('hidden', !showQr);
     barWrap.classList.toggle('hidden', !showBar);
 
-    const redirectUrl = getRedirectUrlForSerial(currentItem.id);
-
     if (showQr) {
       const qrBox = document.getElementById('prev-qr');
       qrBox.innerHTML = '';
       new QRCode(qrBox, {
-        text: redirectUrl,
-        width: 135,
-        height: 135,
-        correctLevel: QRCode.CorrectLevel.H
+        text: buildQrPlainText(currentItem),
+        width: 140,
+        height: 140,
+        correctLevel: QRCode.CorrectLevel.M
       });
     }
 
     if (showBar) {
       const svg = document.getElementById('prev-bar');
       svg.innerHTML = '';
-      // 1D Barcode encodes serial ID cleanly for fast scanner read & redirect lookup
       JsBarcode(svg, currentItem.id, {
         format: 'CODE128',
         width: 1.8,
@@ -1212,7 +1156,7 @@
     const sheet = document.getElementById('print-sheet');
     sheet.innerHTML = '';
 
-    const redirectUrl = getRedirectUrlForSerial(currentItem.id);
+    const qrText = buildQrPlainText(currentItem);
     const bags = getBagsFromItem(currentItem);
 
     for (let i = 0; i < qty; i++) {
@@ -1224,10 +1168,10 @@
         const qd = document.createElement('div');
         qd.className = 'print-qr';
         new QRCode(qd, {
-          text: redirectUrl,
+          text: qrText,
           width: 160,
           height: 160,
-          correctLevel: QRCode.CorrectLevel.H
+          correctLevel: QRCode.CorrectLevel.M
         });
         cell.appendChild(qd);
       }
@@ -1257,49 +1201,32 @@
     setTimeout(() => window.print(), 250);
   }
 
-  function openEditMode() {
-    if (!currentItem || !profile) return;
+  function openEditMode(rec) {
+    if (!rec || !profile) return;
+    currentItem = rec;
     showTab('create');
-    document.getElementById('form-title').textContent = `Edit Sticker (${currentItem.id})`;
-    document.getElementById('edit-id').value = currentItem.id;
+    document.getElementById('form-title').textContent = `Edit Sticker (${rec.id})`;
+    document.getElementById('edit-id').value = rec.id;
+    document.getElementById('f-vendor').value = rec.vendor_name || '';
+    document.getElementById('f-warehouse').value = getWarehouseFromItem(rec);
+    document.getElementById('f-item').value = rec.material_company || '';
+    onItemInput();
+    document.getElementById('f-size').value = rec.size_dim || '';
 
-    if (!vendors.includes(currentItem.vendor_name)) vendors.unshift(currentItem.vendor_name);
-    rebuildVendorSelect(currentItem.vendor_name);
-
-    const wh = getWarehouseFromItem(currentItem);
-    if (!warehouses.includes(wh)) warehouses.unshift(wh);
-    rebuildWarehouseSelect(wh);
-
-    if (!Object.prototype.hasOwnProperty.call(itemsMap, currentItem.material_company)) {
-      itemsMap[currentItem.material_company] = [];
-    }
-    rebuildItemSelect(currentItem.material_company);
-
-    const availSizes = itemsMap[currentItem.material_company] || [];
-    const sizeSel = document.getElementById('f-size');
-    if (currentItem.size_dim && !availSizes.includes(currentItem.size_dim)) {
-      availSizes.unshift(currentItem.size_dim);
-      sizeSel.innerHTML =
-        '<option value="">-- Select Size --</option>' +
-        availSizes.map((s) => `<option value="${escapeAttr(s)}">${escapeHtml(s)}</option>`).join('') +
-        '<option value="__CUSTOM__">+ Type / Add Temporary Size</option>';
-    }
-    sizeSel.value = currentItem.size_dim || '';
-
-    const bags = getBagsFromItem(currentItem);
+    const bags = getBagsFromItem(rec);
     document.getElementById('f-bags').value = bags !== '-' ? bags : '';
-    document.getElementById('f-desc').value = currentItem.description || '';
-    document.getElementById('f-lot').value = currentItem.lot_batch_no || '';
-    document.getElementById('f-entry').value = currentItem.entry_date || '';
-    document.getElementById('f-expiry').value = currentItem.expiry_date || '';
+    document.getElementById('f-desc').value = rec.description || '';
+    document.getElementById('f-lot').value = rec.lot_batch_no || '';
+    document.getElementById('f-entry').value = rec.entry_date || '';
+    document.getElementById('f-expiry').value = rec.expiry_date || '';
     document.getElementById('save-sticker-btn').textContent = 'Save Updated Details';
     document.getElementById('cancel-edit-btn').classList.remove('hidden');
 
     dynFields.forEach((f) => {
       const inp = document.getElementById(`dyn-${f.field_key}`);
-      if (inp) inp.value = currentItem.extra_fields?.[f.field_label] || '';
+      if (inp) inp.value = rec.extra_fields?.[f.field_label] || '';
     });
-    showPreview(currentItem);
+    showPreview(rec);
   }
 
   function resetForm() {
@@ -1309,9 +1236,8 @@
     document.getElementById('save-sticker-btn').textContent = 'Generate QR & Barcode';
     document.getElementById('cancel-edit-btn').classList.add('hidden');
     document.getElementById('f-entry').valueAsDate = new Date();
-    rebuildVendorSelect('');
-    rebuildWarehouseSelect('');
-    rebuildItemSelect('');
+    document.getElementById('f-warehouse').value = warehouses[0] || 'Main Warehouse';
+    onItemInput();
   }
 
   async function loadRecords() {
@@ -1345,7 +1271,7 @@
       <div class="item-card">
         <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
           <b>${escapeHtml(r.id)} • ${escapeHtml(r.material_company)} (${escapeHtml(r.size_dim)})</b>
-          <button class="btn btn-sm btn-outline" onclick='editRow(${JSON.stringify(r).replace(/'/g, "&#39;")})'>Edit / Print</button>
+          <button type="button" class="btn btn-sm btn-outline" onclick='editRow(${JSON.stringify(r).replace(/'/g, "&#39;")})'>Edit / Print</button>
         </div>
         <div class="meta-pills">
           <span class="pill">Vendor: ${escapeHtml(r.vendor_name)}</span>
@@ -1363,8 +1289,7 @@
   }
 
   function editRow(r) {
-    currentItem = r;
-    openEditMode();
+    openEditMode(r);
   }
 
   async function createUser(e) {
