@@ -14,16 +14,20 @@
 
   <style>
     :root {
-      --primary: #2563eb;
-      --primary-dark: #1d4ed8;
-      --bg: #f1f5f9;
+      --primary: #1d4ed8;
+      --primary-dark: #1e40af;
+      --primary-soft: #eff6ff;
+      --bg: #eef2f7;
       --card: #ffffff;
       --text: #0f172a;
       --muted: #64748b;
       --border: #cbd5e1;
+      --border-soft: #e2e8f0;
       --danger: #dc2626;
-      --success: #16a34a;
+      --success: #15803d;
       --accent-bg: #f8fafc;
+      --shadow-sm: 0 2px 8px rgba(15, 23, 42, 0.05);
+      --shadow-md: 0 10px 26px rgba(15, 23, 42, 0.10);
     }
     * {
       box-sizing: border-box;
@@ -34,11 +38,12 @@
       background: var(--bg);
       color: var(--text);
       padding-bottom: 24px;
+      line-height: 1.45;
     }
 
     @keyframes lockPulse {
-      0% { box-shadow: 0 0 0 4px rgba(22, 163, 74, 0.25); }
-      100% { box-shadow: 0 0 0 0 rgba(22, 163, 74, 0); }
+      0% { box-shadow: 0 0 0 4px rgba(21, 128, 61, 0.25); }
+      100% { box-shadow: 0 0 0 0 rgba(21, 128, 61, 0); }
     }
     .locked-input {
       background: #f0fdf4 !important;
@@ -51,10 +56,10 @@
     .field-hint {
       font-size: 11px;
       color: var(--muted);
-      margin-top: 3px;
+      margin-top: 4px;
     }
     .field-hint.locked {
-      color: #15803d;
+      color: var(--success);
       font-weight: 600;
     }
 
@@ -66,14 +71,14 @@
       top: 100%;
       left: 0;
       right: 0;
-      background: #ffffff;
+      background: var(--card);
       border: 1px solid var(--primary);
-      border-radius: 8px;
+      border-radius: 10px;
       margin-top: 4px;
-      max-height: 190px;
+      max-height: 195px;
       overflow-y: auto;
       z-index: 250;
-      box-shadow: 0 10px 24px rgba(15, 23, 42, 0.16);
+      box-shadow: var(--shadow-md);
     }
     .combo-option {
       padding: 9px 12px;
@@ -86,7 +91,7 @@
       border-bottom: none;
     }
     .combo-option:hover {
-      background: #eff6ff;
+      background: var(--primary-soft);
       color: var(--primary-dark);
       font-weight: 600;
     }
@@ -104,16 +109,16 @@
       right: 8px;
       background: transparent;
       border: none;
-      color: #64748b;
+      color: var(--muted);
       cursor: pointer;
-      padding: 4px 6px;
+      padding: 5px 6px;
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      border-radius: 6px;
+      border-radius: 7px;
     }
     .eye-btn:hover {
-      color: #0f172a;
+      color: var(--text);
       background: #f1f5f9;
     }
 
@@ -154,7 +159,7 @@
     .modal-backdrop {
       position: fixed;
       inset: 0;
-      background: rgba(15, 23, 42, 0.55);
+      background: rgba(15, 23, 42, 0.58);
       backdrop-filter: blur(2px);
       display: flex;
       align-items: center;
@@ -163,25 +168,24 @@
       z-index: 10000;
     }
     .modal-card {
-      background: #ffffff;
-      border-radius: 14px;
+      background: var(--card);
+      border-radius: 16px;
       max-width: 400px;
       width: 100%;
       padding: 20px;
-      box-shadow: 0 20px 40px rgba(15, 23, 42, 0.28);
-      border: 1px solid #e2e8f0;
+      box-shadow: 0 20px 44px rgba(15, 23, 42, 0.28);
+      border: 1px solid var(--border-soft);
     }
     .modal-title {
       margin: 0 0 8px 0;
       font-size: 16px;
       font-weight: 700;
-      color: #0f172a;
+      color: var(--text);
     }
     .modal-msg {
       margin: 0 0 18px 0;
       font-size: 13.5px;
       color: #475569;
-      line-height: 1.45;
     }
     .modal-actions {
       display: flex;
@@ -190,7 +194,7 @@
     }
 
     header {
-      background: #0f172a;
+      background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
       color: #fff;
       padding: 12px 16px;
       display: flex;
@@ -199,11 +203,12 @@
       position: sticky;
       top: 0;
       z-index: 100;
-      box-shadow: 0 2px 10px rgba(15, 23, 42, 0.16);
+      box-shadow: 0 3px 12px rgba(15, 23, 42, 0.18);
     }
     header h1 {
       margin: 0;
       font-size: 16px;
+      font-weight: 700;
       letter-spacing: 0.2px;
     }
     .badge {
@@ -212,20 +217,20 @@
       border-radius: 99px;
       background: #334155;
       color: #f8fafc;
-      font-weight: 600;
+      font-weight: 700;
     }
     .badge.master {
       background: #b45309;
     }
     .badge.admin {
-      background: #1d4ed8;
+      background: var(--primary);
     }
 
     nav.top-nav {
-      background: #ffffff;
-      border-bottom: 1px solid var(--border);
+      background: var(--card);
+      border-bottom: 1px solid var(--border-soft);
       display: flex;
-      gap: 6px;
+      gap: 8px;
       padding: 8px 12px;
       overflow-x: auto;
       position: sticky;
@@ -233,14 +238,14 @@
       z-index: 99;
     }
     .nav-btn {
-      background: #f8fafc;
-      border: 1px solid #e2e8f0;
+      background: var(--accent-bg);
+      border: 1px solid var(--border-soft);
       color: var(--muted);
       font-size: 12.5px;
       font-weight: 600;
       cursor: pointer;
       padding: 7px 14px;
-      border-radius: 8px;
+      border-radius: 9px;
       white-space: nowrap;
       transition: all 0.15s ease;
     }
@@ -248,27 +253,28 @@
       background: var(--primary);
       border-color: var(--primary);
       color: #ffffff;
+      box-shadow: 0 3px 10px rgba(29, 78, 216, 0.24);
     }
 
     .container {
       max-width: 920px;
-      margin: 14px auto;
+      margin: 16px auto;
       padding: 0 12px;
     }
     .card {
       background: var(--card);
-      border-radius: 14px;
-      padding: 16px;
-      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.05);
+      border-radius: 16px;
+      padding: 18px;
+      box-shadow: var(--shadow-sm);
       margin-bottom: 14px;
-      border: 1px solid #e2e8f0;
+      border: 1px solid var(--border-soft);
     }
     .card-header-row {
       display: flex;
       justify-content: space-between;
       align-items: center;
-      border-bottom: 1px solid #e2e8f0;
-      padding-bottom: 9px;
+      border-bottom: 1px solid var(--border-soft);
+      padding-bottom: 10px;
       margin-bottom: 14px;
       gap: 8px;
       flex-wrap: wrap;
@@ -276,15 +282,51 @@
     .card h2 {
       margin: 0;
       font-size: 15.5px;
-      color: #0f172a;
+      font-weight: 700;
+      color: var(--text);
     }
     .card-tag {
       font-size: 11px;
       font-weight: 700;
       color: var(--primary);
-      background: #eff6ff;
-      padding: 3px 9px;
+      background: var(--primary-soft);
+      padding: 3px 10px;
       border-radius: 999px;
+      border: 1px solid #bfdbfe;
+    }
+
+    /* Modern Login Card Styling */
+    .login-shell {
+      max-width: 430px;
+      margin: 24px auto;
+    }
+    .login-card {
+      border-top: 4px solid var(--primary);
+      box-shadow: var(--shadow-md);
+      padding: 22px 20px;
+    }
+    .login-hero {
+      margin-bottom: 16px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--border-soft);
+    }
+    .login-hero-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 4px;
+    }
+    .login-hero h2 {
+      margin: 0;
+      font-size: 18px;
+      font-weight: 800;
+      color: var(--text);
+    }
+    .login-hero p {
+      margin: 0;
+      font-size: 12.5px;
+      color: var(--muted);
     }
 
     .grid-2 {
@@ -327,7 +369,7 @@
       width: 100%;
       padding: 10px 12px;
       border: 1px solid var(--border);
-      border-radius: 8px;
+      border-radius: 10px;
       font-size: 14px;
       background: #fff;
       color: var(--text);
@@ -340,16 +382,16 @@
     }
     input:focus, select:focus, textarea:focus {
       border-color: var(--primary);
-      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+      box-shadow: 0 0 0 3px rgba(29, 78, 216, 0.14);
     }
 
     .find-bar {
-      background: #ffffff;
-      border: 1px solid #cbd5e1;
-      border-radius: 12px;
-      padding: 10px 12px;
+      background: var(--card);
+      border: 1px solid var(--border-soft);
+      border-radius: 14px;
+      padding: 11px 12px;
       margin-bottom: 14px;
-      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.05);
+      box-shadow: var(--shadow-sm);
     }
     .find-bar-row {
       display: flex;
@@ -360,13 +402,13 @@
     .find-bar-row input {
       flex: 1;
       min-width: 180px;
-      padding: 8px 11px;
+      padding: 9px 12px;
       font-size: 13.5px;
     }
     #qr-reader-box {
       margin-top: 10px;
-      border: 1px solid #cbd5e1;
-      border-radius: 10px;
+      border: 1px solid #334155;
+      border-radius: 12px;
       overflow: hidden;
       background: #0f172a;
       padding: 8px;
@@ -375,7 +417,7 @@
     .btn {
       padding: 10px 14px;
       border: none;
-      border-radius: 8px;
+      border-radius: 10px;
       font-size: 14px;
       font-weight: 600;
       cursor: pointer;
@@ -397,12 +439,12 @@
       background: var(--primary-dark);
     }
     .btn-outline {
-      background: #fff;
+      background: var(--card);
       border: 1px solid var(--border);
       color: var(--text);
     }
     .btn-outline:hover {
-      background: #f8fafc;
+      background: var(--accent-bg);
     }
     .btn-success {
       background: var(--success);
@@ -413,8 +455,9 @@
       color: #fff;
     }
     .btn-sm {
-      padding: 6px 10px;
+      padding: 6px 11px;
       font-size: 12px;
+      border-radius: 8px;
     }
 
     .detail-row {
@@ -434,11 +477,11 @@
       text-align: right;
     }
     .user-row-card {
-      border: 1px solid #e2e8f0;
-      border-radius: 10px;
-      padding: 11px 12px;
+      border: 1px solid var(--border-soft);
+      border-radius: 12px;
+      padding: 12px;
       margin-bottom: 8px;
-      background: #f8fafc;
+      background: var(--accent-bg);
       display: flex;
       justify-content: space-between;
       align-items: center;
@@ -447,8 +490,8 @@
     }
     .log-row-card {
       border: 1px solid #fecaca;
-      border-radius: 10px;
-      padding: 10px 12px;
+      border-radius: 12px;
+      padding: 11px 12px;
       margin-bottom: 8px;
       background: #fff5f5;
       display: flex;
@@ -464,7 +507,7 @@
       align-items: center;
     }
     .item-card {
-      border: 1px solid #e2e8f0;
+      border: 1px solid var(--border-soft);
       border-radius: 12px;
       padding: 13px;
       margin-bottom: 10px;
@@ -474,23 +517,23 @@
       display: flex;
       flex-wrap: wrap;
       gap: 6px;
-      margin-top: 6px;
+      margin-top: 7px;
       font-size: 12px;
       color: #334155;
     }
     .pill {
-      background: #fff;
-      border: 1px solid #cbd5e1;
+      background: var(--card);
+      border: 1px solid var(--border);
       padding: 2px 8px;
       border-radius: 6px;
       font-weight: 600;
     }
     .plain-text-box {
       margin-top: 10px;
-      background: #fff;
-      border: 1px solid #cbd5e1;
-      border-radius: 8px;
-      padding: 9px 11px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
       text-align: left;
       font-size: 11.5px;
       color: #334155;
@@ -504,8 +547,10 @@
       font-weight: 600;
       letter-spacing: 0.25px;
       margin-top: 26px;
-      padding: 12px 14px;
-      border-top: 1px solid #e2e8f0;
+      padding: 13px 14px;
+      background: var(--card);
+      border: 1px solid var(--border-soft);
+      border-radius: 12px;
     }
     .hidden {
       display: none !important;
@@ -659,10 +704,13 @@
 
   <!-- Password Recovery Reset Card -->
   <section id="tab-reset-pass" class="hidden">
-    <div class="card" style="max-width:440px; margin:20px auto;">
-      <div class="card-header-row">
-        <h2>Set New Password</h2>
-        <span class="card-tag">SECURITY</span>
+    <div class="card login-shell login-card">
+      <div class="login-hero">
+        <div class="login-hero-top">
+          <h2>Set New Password</h2>
+          <span class="card-tag">SECURITY</span>
+        </div>
+        <p>Create a strong new password for your portal account.</p>
       </div>
       <form id="reset-pass-form" onsubmit="completePasswordReset(event)">
         <div class="form-group">
@@ -864,7 +912,7 @@
         </div>
       </div>
 
-      <div style="text-align:center; border:1px dashed #94a3b8; border-radius:10px; padding:12px; margin-bottom:12px; background:#f8fafc;">
+      <div style="text-align:center; border:1px dashed #94a3b8; border-radius:12px; padding:12px; margin-bottom:12px; background:var(--accent-bg);">
         <div id="prev-title" style="font-size:13px; font-weight:800; margin-bottom:4px;"></div>
         <div id="prev-sub" style="font-size:11.5px; color:#475569; margin-bottom:10px;"></div>
 
@@ -982,26 +1030,30 @@
 
   <!-- Login -->
   <section id="tab-login">
-    <div class="card" style="max-width:420px; margin:20px auto;">
-      <div class="card-header-row">
-        <h2>Account Login</h2>
+    <div class="card login-shell login-card">
+      <div class="login-hero">
+        <div class="login-hero-top">
+          <h2>Portal Sign In</h2>
+          <span class="card-tag">MMS ACCESS</span>
+        </div>
+        <p>Sign in with your authorized email and password to create or manage stickers.</p>
       </div>
       <form id="login-form" onsubmit="loginUser(event)">
         <div class="form-group">
-          <label>Email</label>
-          <input type="email" id="l-email" required autocomplete="username" />
+          <label>Email Address</label>
+          <input type="email" id="l-email" required autocomplete="username" placeholder="name@company.com" />
         </div>
         <div class="form-group">
           <label>Password</label>
           <div class="pass-wrap">
-            <input type="password" id="l-pass" required autocomplete="current-password" />
+            <input type="password" id="l-pass" required autocomplete="current-password" placeholder="Enter password" />
             <button type="button" class="eye-btn" onclick="togglePassEye('l-pass', this)" aria-label="Show password">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
             </button>
           </div>
         </div>
-        <div id="l-err" class="hidden" style="color:var(--danger); font-size:13px; font-weight:600; margin-bottom:10px;"></div>
-        <button type="submit" class="btn btn-primary" id="l-btn">Login</button>
+        <div id="l-err" class="hidden" style="color:var(--danger); background:#fef2f2; border:1px solid #fecaca; padding:8px 10px; border-radius:8px; font-size:12.5px; font-weight:600; margin-bottom:12px;"></div>
+        <button type="submit" class="btn btn-primary" id="l-btn">Sign In to Portal</button>
       </form>
     </div>
   </section>
@@ -1262,7 +1314,6 @@
       });
     }
 
-    // Ensure camera stops immediately when app is minimized, hidden, or closed
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) {
         stopScanner();
@@ -1484,7 +1535,6 @@
     const box = document.getElementById('qr-reader-box');
     if (box) box.classList.add('hidden');
 
-    // Explicitly stop any active media tracks on video element as safety fallback
     const videoEl = document.querySelector('#qr-reader video');
     if (videoEl && videoEl.srcObject && typeof videoEl.srcObject.getTracks === 'function') {
       videoEl.srcObject.getTracks().forEach((track) => {
@@ -1871,7 +1921,7 @@
       toast('Login error', 'error');
     } finally {
       btn.disabled = false;
-      btn.textContent = 'Login';
+      btn.textContent = 'Sign In to Portal';
     }
   }
 
