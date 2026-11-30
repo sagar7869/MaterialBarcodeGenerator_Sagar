@@ -1904,7 +1904,7 @@
     }
   }
 
-  function printSheet() {
+function printSheet() {
     if (!currentItem) return;
     const qty = parseInt(document.getElementById('p-qty').value, 10) || 1;
     const type = document.getElementById('p-type').value;
@@ -1912,14 +1912,12 @@
     sheet.innerHTML = '';
 
     const qrText = buildQrPlainText(currentItem);
-    const bags = getBagsFromItem(currentItem);
-    const boxQty = getBoxQtyFromItem(currentItem);
 
     for (let i = 0; i < qty; i++) {
       const cell = document.createElement('div');
       cell.className = 'print-cell';
 
-      // Top of sticker shows Serial Number (without size text)
+      // Sirf Serial Number upar dikhega, neeche koi extra text nahi
       cell.innerHTML = `<div class="print-serial">${escapeHtml(currentItem.id)}</div>`;
 
       if (type === 'both' || type === 'qr') {
@@ -1947,19 +1945,6 @@
           displayValue: false,
           margin: 2
         });
-      }
-
-      const metaParts = [];
-      if (currentItem.material_company) metaParts.push(currentItem.material_company);
-      if (currentItem.lot_batch_no) metaParts.push(`Batch: ${currentItem.lot_batch_no}`);
-      if (bags !== '') metaParts.push(`Bags: ${bags}`);
-      if (boxQty) metaParts.push(`Box Qty: ${boxQty}`);
-
-      if (metaParts.length > 0) {
-        const meta = document.createElement('div');
-        meta.className = 'print-meta';
-        meta.textContent = metaParts.join(' | ');
-        cell.appendChild(meta);
       }
 
       sheet.appendChild(cell);
