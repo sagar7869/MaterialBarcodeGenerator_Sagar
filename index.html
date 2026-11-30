@@ -36,14 +36,29 @@
       padding-bottom: 36px;
     }
 
-    @keyframes applyFlash {
-      0% { background: #dcfce7; border-color: var(--success); transform: scale(1.01); }
-      100% { background: #ffffff; border-color: var(--border); transform: scale(1); }
+    @keyframes lockPulse {
+      0% { box-shadow: 0 0 0 4px rgba(22, 163, 74, 0.25); }
+      100% { box-shadow: 0 0 0 0 rgba(22, 163, 74, 0); }
     }
-    .field-applied {
-      animation: applyFlash 0.65s ease;
+    .locked-input {
+      background: #f0fdf4 !important;
+      border-color: #16a34a !important;
+      color: #14532d !important;
+      font-weight: 600;
+      cursor: pointer;
+      animation: lockPulse 0.55s ease;
+    }
+    .field-hint {
+      font-size: 11px;
+      color: var(--muted);
+      margin-top: 3px;
+    }
+    .field-hint.locked {
+      color: #15803d;
+      font-weight: 600;
     }
 
+    /* Toast */
     #toast-wrap {
       position: fixed;
       top: 14px;
@@ -76,6 +91,45 @@
     .toast.success {
       background: #052e16;
       border-left-color: var(--success);
+    }
+
+    /* Custom Confirmation Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.55);
+      backdrop-filter: blur(2px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 10000;
+    }
+    .modal-card {
+      background: #ffffff;
+      border-radius: 14px;
+      max-width: 400px;
+      width: 100%;
+      padding: 20px;
+      box-shadow: 0 20px 40px rgba(15, 23, 42, 0.28);
+      border: 1px solid #e2e8f0;
+    }
+    .modal-title {
+      margin: 0 0 8px 0;
+      font-size: 16px;
+      font-weight: 700;
+      color: #0f172a;
+    }
+    .modal-msg {
+      margin: 0 0 18px 0;
+      font-size: 13.5px;
+      color: #475569;
+      line-height: 1.45;
+    }
+    .modal-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
     }
 
     header {
@@ -216,6 +270,7 @@
       background: #fff;
       color: var(--text);
       outline: none;
+      transition: background 0.2s, border-color 0.2s;
     }
     textarea {
       resize: vertical;
@@ -224,15 +279,6 @@
     input:focus, select:focus, textarea:focus {
       border-color: var(--primary);
       box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
-    }
-
-    .inline-submit-row {
-      display: flex;
-      gap: 6px;
-      align-items: stretch;
-    }
-    .inline-submit-row input {
-      flex: 1;
     }
 
     .find-bar {
@@ -431,6 +477,18 @@
 
 <div id="toast-wrap"></div>
 
+<!-- Custom Confirmation Popup -->
+<div id="confirm-modal" class="modal-backdrop hidden">
+  <div class="modal-card">
+    <h3 id="confirm-title" class="modal-title">Confirm Action</h3>
+    <p id="confirm-msg" class="modal-msg"></p>
+    <div class="modal-actions">
+      <button type="button" class="btn btn-sm btn-outline" id="confirm-cancel-btn">Cancel</button>
+      <button type="button" class="btn btn-sm btn-primary" style="width:auto;" id="confirm-ok-btn">Confirm</button>
+    </div>
+  </div>
+</div>
+
 <header>
   <div>
     <h1>MMS QR & Barcode Creator</h1>
@@ -451,7 +509,7 @@
 
 <div class="container">
 
-  <!-- Top Find by Serial + Scanner (Hidden automatically in Admin tab) -->
+  <!-- Top Find by Serial + Scanner (Hidden in Admin & Password Recovery) -->
   <div id="find-by-serial-bar" class="find-bar">
     <div class="find-bar-row">
       <input
@@ -469,7 +527,6 @@
         type="button"
         class="btn btn-sm btn-primary"
         style="width:auto;"
-        id="toggle-scan-btn"
         onclick="toggleScanner()"
       >Scan</button>
     </div>
@@ -481,6 +538,27 @@
       </div>
     </div>
   </div>
+
+  <!-- Password Recovery Reset Card (Opens when user clicks Password Reset Email Link) -->
+  <section id="tab-reset-pass" class="hidden">
+    <div class="card" style="max-width:440px; margin:20px auto;">
+      <div class="card-header-row">
+        <h2>Set New Password</h2>
+        <span class="card-tag">SECURITY</span>
+      </div>
+      <form onsubmit="completePasswordReset(event)">
+        <div class="form-group">
+          <label>New Password (min 6 chars) *</label>
+          <input type="password" id="rp-new-pass" required minlength="6" placeholder="Enter new password" />
+        </div>
+        <div class="form-group">
+          <label>Confirm New Password *</label>
+          <input type="password" id="rp-confirm-pass" required minlength="6" placeholder="Re-enter new password" />
+        </div>
+        <button type="submit" class="btn btn-primary" id="rp-btn">Update Password</button>
+      </form>
+    </div>
+  </section>
 
   <!-- Record View (Scanned / Looked Up Data + Edit / Login-to-Edit) -->
   <section id="tab-view" class="hidden">
@@ -500,40 +578,51 @@
 
   <!-- Create / Edit Sticker -->
   <section id="tab-create" class="hidden">
-    <form id="sticker-form" onsubmit="saveSticker(event)" onkeydown="handleFormEnter(event)">
+    <form id="sticker-form" onsubmit="saveSticker(event)">
       <input type="hidden" id="edit-id" />
 
       <div class="card">
         <div class="card-header-row">
-          <h2 id="form-title">1. Vendor, Warehouse & Entry Details</h2>
+          <h2 id="form-title">1. Vendor, Warehouse, Invoice/PO & Entry</h2>
           <span class="card-tag">STEP 1</span>
         </div>
 
-        <div class="grid-3">
+        <div class="grid-2">
           <div class="form-group">
             <label>Vendor / Company Name *</label>
-            <div class="inline-submit-row">
-              <input
-                type="text"
-                id="f-vendor"
-                list="dl-vendor"
-                autocomplete="off"
-                placeholder="Select or type Vendor"
-                onkeydown="if(event.key==='Enter'){ event.preventDefault(); submitSideField('f-vendor', 'Vendor'); }"
-              />
-              <button
-                type="button"
-                class="btn btn-sm btn-outline"
-                onclick="submitSideField('f-vendor', 'Vendor')"
-              >Submit</button>
-            </div>
+            <input
+              type="text"
+              id="f-vendor"
+              list="dl-vendor"
+              autocomplete="off"
+              placeholder="Select or type Vendor, press Enter to lock"
+              onkeydown="handleLockableKeydown(event, 'f-vendor', 'Vendor')"
+              ondblclick="unlockField('f-vendor')"
+            />
+            <div id="hint-f-vendor" class="field-hint">Type or select from list, press Enter to save</div>
             <datalist id="dl-vendor"></datalist>
           </div>
 
           <div class="form-group">
             <label>Warehouse Name *</label>
-            <input type="text" id="f-warehouse" list="dl-warehouse" autocomplete="off" placeholder="Select or type Warehouse" />
+            <input
+              type="text"
+              id="f-warehouse"
+              list="dl-warehouse"
+              autocomplete="off"
+              placeholder="Select or type Warehouse, press Enter to lock"
+              onkeydown="handleLockableKeydown(event, 'f-warehouse', 'Warehouse')"
+              ondblclick="unlockField('f-warehouse')"
+            />
+            <div id="hint-f-warehouse" class="field-hint">Type or select from list, press Enter to save</div>
             <datalist id="dl-warehouse"></datalist>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="form-group">
+            <label>Invoice No. / PO Number <span class="opt-note">(Optional)</span></label>
+            <input type="text" id="f-invoice" placeholder="e.g. INV-2026-104 / PO-889" />
           </div>
 
           <div class="form-group">
@@ -552,28 +641,32 @@
         <div class="grid-2">
           <div class="form-group">
             <label>Material / Item Name *</label>
-            <div class="inline-submit-row">
-              <input
-                type="text"
-                id="f-item"
-                list="dl-item"
-                autocomplete="off"
-                oninput="onItemInput()"
-                placeholder="Select or type Material"
-                onkeydown="if(event.key==='Enter'){ event.preventDefault(); submitSideField('f-item', 'Material'); }"
-              />
-              <button
-                type="button"
-                class="btn btn-sm btn-outline"
-                onclick="submitSideField('f-item', 'Material')"
-              >Submit</button>
-            </div>
+            <input
+              type="text"
+              id="f-item"
+              list="dl-item"
+              autocomplete="off"
+              oninput="onItemInput()"
+              placeholder="Select or type Material, press Enter to lock"
+              onkeydown="handleLockableKeydown(event, 'f-item', 'Material')"
+              ondblclick="unlockField('f-item')"
+            />
+            <div id="hint-f-item" class="field-hint">Type or select from list, press Enter to save</div>
             <datalist id="dl-item"></datalist>
           </div>
 
           <div class="form-group">
             <label>Size *</label>
-            <input type="text" id="f-size" list="dl-size" autocomplete="off" placeholder="Select or type Size" />
+            <input
+              type="text"
+              id="f-size"
+              list="dl-size"
+              autocomplete="off"
+              placeholder="Select or type Size, press Enter to lock"
+              onkeydown="handleLockableKeydown(event, 'f-size', 'Size')"
+              ondblclick="unlockField('f-size')"
+            />
+            <div id="hint-f-size" class="field-hint">Type or select from list, press Enter to save</div>
             <datalist id="dl-size"></datalist>
           </div>
         </div>
@@ -627,7 +720,7 @@
         </div>
         <div class="form-group">
           <label>Sticker Count on A4</label>
-          <input type="number" id="p-qty" value="24" min="1" max="200" onkeydown="if(event.key==='Enter'){ event.preventDefault(); printSheet(); }" />
+          <input type="number" id="p-qty" value="24" min="1" max="200" />
         </div>
       </div>
 
@@ -656,7 +749,7 @@
       <div class="card-header-row">
         <h2>Created Stickers & Edit History</h2>
       </div>
-      <input type="text" id="list-search" placeholder="Search ID, Vendor, Warehouse, Material, Batch..." oninput="renderList()" style="margin-bottom:12px;" />
+      <input type="text" id="list-search" placeholder="Search ID, Vendor, Warehouse, Invoice/PO, Material, Batch..." oninput="renderList()" style="margin-bottom:12px;" />
       <div id="list-container"></div>
     </div>
   </section>
@@ -665,10 +758,10 @@
   <section id="tab-admin" class="hidden">
     <div class="card">
       <div class="card-header-row">
-        <h2 id="user-form-heading">Create Sub-User / Admin Account</h2>
-        <span class="card-tag">USER ACCESS</span>
+        <h2>Create Sub-User / Admin Account</h2>
+        <span class="card-tag">SHEET SYNCED</span>
       </div>
-      <form id="user-manage-form" onsubmit="createUser(event)" onkeydown="handleFormEnter(event)">
+      <form id="user-manage-form" onsubmit="createUser(event)">
         <div class="grid-2">
           <div class="form-group">
             <label>Full Name *</label>
@@ -692,17 +785,18 @@
             <input type="password" id="u-pass" required minlength="6" />
           </div>
         </div>
-        <button type="submit" class="btn btn-primary">Create Account</button>
+        <button type="submit" class="btn btn-primary" id="create-user-btn">Create Account & Sync Sheet</button>
       </form>
     </div>
 
-    <!-- Edit User Modal/Card when Edit is clicked -->
+    <!-- Edit User Card -->
     <div id="edit-user-card" class="card hidden">
       <div class="card-header-row">
         <h2>Edit User Details & Role</h2>
         <button type="button" class="btn btn-sm btn-outline" onclick="cancelEditUser()">Cancel</button>
       </div>
       <input type="hidden" id="eu-id" />
+      <input type="hidden" id="eu-email" />
       <div class="grid-3">
         <div class="form-group">
           <label>Full Name</label>
@@ -728,7 +822,7 @@
 
     <div class="card">
       <div class="card-header-row">
-        <h2>Users List (Edit, Role, Password Reset, Delete)</h2>
+        <h2>Users List</h2>
       </div>
       <div id="users-container"></div>
     </div>
@@ -740,7 +834,7 @@
       <div class="card-header-row">
         <h2>Account Login</h2>
       </div>
-      <form onsubmit="loginUser(event)" onkeydown="handleFormEnter(event)">
+      <form onsubmit="loginUser(event)">
         <div class="form-group">
           <label>Email</label>
           <input type="email" id="l-email" required />
@@ -762,6 +856,10 @@
 <script>
   const SUPABASE_URL = 'https://ygklatjctpippghbnryy.supabase.co';
   const SUPABASE_ANON_KEY = 'sb_publishable_jSlKyMO4ZUwaW5HZoL6bZA_4B3GRzIX';
+  const LIVE_APP_URL = 'https://sagar7869.github.io/MMS-CHECK-APP/';
+  // Paste your deployed Google Apps Script Web App URL here so new/edited users sync directly to Users_Control tab
+  const https://script.google.com/macros/s/AKfycbys27GiaUdgHu-34BvYRi_ZctT9nYzbGNjOd-UGagirqJlONENhzWb2immiGNd6987a/exec = '';
+
   const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
   let profile = null;
@@ -774,7 +872,6 @@
   let currentItem = null;
   let pendingEditRecord = null;
   let html5QrScanner = null;
-  let currentTabName = 'login';
 
   function toast(msg, type = 'info') {
     const wrap = document.getElementById('toast-wrap');
@@ -788,38 +885,107 @@
     }, 3500);
   }
 
-  function handleFormEnter(e) {
-    if (e.key === 'Enter' && e.target.tagName !== 'TEXTAREA') {
-      const form = e.currentTarget;
-      if (typeof form.requestSubmit === 'function') {
-        e.preventDefault();
-        form.requestSubmit();
-      }
+  function showConfirm(title, message, okText = 'Confirm', isDanger = false) {
+    return new Promise((resolve) => {
+      const modal = document.getElementById('confirm-modal');
+      const titleEl = document.getElementById('confirm-title');
+      const msgEl = document.getElementById('confirm-msg');
+      const okBtn = document.getElementById('confirm-ok-btn');
+      const cancelBtn = document.getElementById('confirm-cancel-btn');
+
+      titleEl.textContent = title;
+      msgEl.textContent = message;
+      okBtn.textContent = okText;
+      okBtn.className = isDanger ? 'btn btn-sm btn-danger' : 'btn btn-sm btn-primary';
+      okBtn.style.width = 'auto';
+
+      modal.classList.remove('hidden');
+
+      const cleanup = (result) => {
+        modal.classList.add('hidden');
+        okBtn.onclick = null;
+        cancelBtn.onclick = null;
+        resolve(result);
+      };
+
+      okBtn.onclick = () => cleanup(true);
+      cancelBtn.onclick = () => cleanup(false);
+    });
+  }
+
+  // Lock-on-Enter & Double-Click-to-Edit for all list fields
+  function handleLockableKeydown(e, fieldId, labelName) {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      lockField(fieldId, labelName);
     }
   }
 
-  function submitSideField(inputId, labelText) {
-    const inp = document.getElementById(inputId);
+  function lockField(fieldId, labelName) {
+    const inp = document.getElementById(fieldId);
+    if (!inp) return;
     const val = inp.value.trim();
     if (!val) {
-      toast(`${labelText} naam likhein ya chunein`, 'error');
+      toast(`${labelName} likhein ya list se chunein`, 'error');
       inp.focus();
       return;
     }
-    if (inputId === 'f-vendor' && !vendors.includes(val)) {
+
+    if (fieldId === 'f-vendor' && !vendors.includes(val)) {
       vendors.unshift(val);
       syncDatalists();
-    }
-    if (inputId === 'f-item') {
+    } else if (fieldId === 'f-warehouse' && !warehouses.includes(val)) {
+      warehouses.unshift(val);
+      syncDatalists();
+    } else if (fieldId === 'f-item') {
       if (!Object.prototype.hasOwnProperty.call(itemsMap, val)) itemsMap[val] = [];
       syncDatalists();
       onItemInput();
+    } else if (fieldId === 'f-size') {
+      const itemVal = document.getElementById('f-item').value.trim();
+      if (itemVal) {
+        if (!itemsMap[itemVal]) itemsMap[itemVal] = [];
+        if (!itemsMap[itemVal].includes(val)) itemsMap[itemVal].unshift(val);
+        onItemInput();
+      }
     }
-    inp.classList.remove('field-applied');
-    void inp.offsetWidth;
-    inp.classList.add('field-applied');
-    toast(`${labelText} "${val}" set`, 'success');
+
+    inp.readOnly = true;
+    inp.classList.add('locked-input');
+    const hint = document.getElementById(`hint-${fieldId}`);
+    if (hint) {
+      hint.textContent = 'Locked (Double-click to edit)';
+      hint.classList.add('locked');
+    }
   }
+
+  function unlockField(fieldId, silent = false) {
+    const inp = document.getElementById(fieldId);
+    if (!inp) return;
+    inp.readOnly = false;
+    inp.classList.remove('locked-input');
+    const hint = document.getElementById(`hint-${fieldId}`);
+    if (hint) {
+      hint.textContent = 'Type or select from list, press Enter to save';
+      hint.classList.remove('locked');
+    }
+    if (!silent) {
+      inp.focus();
+      inp.select();
+    }
+  }
+
+  function unlockAllListFields() {
+    ['f-vendor', 'f-warehouse', 'f-item', 'f-size'].forEach((id) => unlockField(id, true));
+  }
+
+  // Listen for Password Recovery redirect link from email
+  sb.auth.onAuthStateChange((event) => {
+    if (event === 'PASSWORD_RECOVERY') {
+      showTab('reset-pass');
+      toast('Enter your new password below', 'info');
+    }
+  });
 
   window.addEventListener('DOMContentLoaded', async () => {
     if ('serviceWorker' in navigator) {
@@ -827,9 +993,17 @@
     }
     document.getElementById('f-entry').valueAsDate = new Date();
 
-    const params = new URLSearchParams(window.location.search);
-    const paramId = params.get('view') || params.get('id');
+    const hashParams = new URLSearchParams((window.location.hash || '').replace(/^#/, ''));
+    const queryParams = new URLSearchParams(window.location.search);
+    const isRecovery =
+      hashParams.get('type') === 'recovery' || queryParams.get('type') === 'recovery';
 
+    if (isRecovery) {
+      showTab('reset-pass');
+      return;
+    }
+
+    const paramId = queryParams.get('view') || queryParams.get('id');
     await checkSession({ stayOnView: Boolean(paramId) });
 
     if (paramId) {
@@ -837,6 +1011,29 @@
       await lookupSerial(paramId);
     }
   });
+
+  async function completePasswordReset(e) {
+    e.preventDefault();
+    const p1 = document.getElementById('rp-new-pass').value;
+    const p2 = document.getElementById('rp-confirm-pass').value;
+    if (p1 !== p2) return toast('Dono passwords match nahi kar rahe', 'error');
+
+    const btn = document.getElementById('rp-btn');
+    btn.disabled = true;
+    btn.textContent = 'Updating...';
+
+    const { error } = await sb.auth.updateUser({ password: p1 });
+    btn.disabled = false;
+    btn.textContent = 'Update Password';
+
+    if (error) return toast('Password update failed: ' + error.message, 'error');
+
+    toast('Password successfully updated! Logging in...', 'success');
+    try {
+      window.history.replaceState({}, '', `${window.location.origin}${window.location.pathname}`);
+    } catch (err) {}
+    await checkSession();
+  }
 
   function extractSerialId(raw) {
     const str = String(raw || '').trim();
@@ -938,11 +1135,13 @@
 
     const wh = getWarehouseFromItem(data);
     const bags = getBagsFromItem(data);
+    const invPo = getInvoicePoFromItem(data);
 
     let html = `
       <div class="detail-row"><span>Serial ID</span><span>${escapeHtml(data.id)}</span></div>
       <div class="detail-row"><span>Vendor / Company</span><span>${escapeHtml(data.vendor_name)}</span></div>
       <div class="detail-row"><span>Warehouse</span><span>${escapeHtml(wh)}</span></div>
+      <div class="detail-row"><span>Invoice No. / PO No.</span><span>${escapeHtml(invPo || 'N/A')}</span></div>
       <div class="detail-row"><span>Entry Date</span><span>${escapeHtml(data.entry_date || '-')}</span></div>
       <div class="detail-row"><span>Material / Item</span><span>${escapeHtml(data.material_company)}</span></div>
       <div class="detail-row"><span>Size</span><span>${escapeHtml(data.size_dim)}</span></div>
@@ -954,7 +1153,7 @@
 
     if (data.extra_fields && typeof data.extra_fields === 'object') {
       for (const [k, v] of Object.entries(data.extra_fields)) {
-        if (k === 'warehouse_name' || k === 'bags_in_lot' || !v) continue;
+        if (['warehouse_name', 'bags_in_lot', 'invoice_po_no'].includes(k) || !v) continue;
         html += `<div class="detail-row"><span>${escapeHtml(k)}</span><span>${escapeHtml(String(v))}</span></div>`;
       }
     }
@@ -1055,21 +1254,12 @@
       .eq('id', session.user.id)
       .maybeSingle();
 
-    if (error) {
+    if (error || !data) {
       await sb.auth.signOut();
       profile = null;
       applyRoleUI();
       if (!opts.stayOnView) showTab('login');
-      toast('Profile Error: ' + error.message, 'error');
-      return;
-    }
-
-    if (!data) {
-      await sb.auth.signOut();
-      profile = null;
-      applyRoleUI();
-      if (!opts.stayOnView) showTab('login');
-      toast('No profile row found for UID: ' + session.user.id, 'error');
+      toast(error ? 'Profile Error: ' + error.message : 'No profile found for user.', 'error');
       return;
     }
 
@@ -1108,11 +1298,18 @@
       authBtn.textContent = 'Logout';
       authBtn.className = 'btn btn-sm btn-danger';
       authBtn.onclick = async () => {
+        const ok = await showConfirm(
+          'Confirm Logout',
+          `Kya aap ${profile.full_name} ke account se logout karna chahte hain?`,
+          'Yes, Logout',
+          true
+        );
+        if (!ok) return;
         await sb.auth.signOut();
         profile = null;
         applyRoleUI();
         showTab('login');
-        toast('Logged out');
+        toast('Logged out successfully');
       };
 
       document.getElementById('nav-create').classList.remove('hidden');
@@ -1143,8 +1340,7 @@
   }
 
   function showTab(name) {
-    currentTabName = name;
-    ['view', 'create', 'list', 'admin', 'login'].forEach((t) => {
+    ['view', 'create', 'list', 'admin', 'login', 'reset-pass'].forEach((t) => {
       const sec = document.getElementById(`tab-${t}`);
       if (sec) sec.classList.add('hidden');
       const n = document.getElementById(`nav-${t}`);
@@ -1155,10 +1351,9 @@
     const activeNav = document.getElementById(`nav-${name}`);
     if (activeNav) activeNav.classList.add('active');
 
-    // Hide Find by Serial bar inside Admin tab
     const findBar = document.getElementById('find-by-serial-bar');
     if (findBar) {
-      findBar.classList.toggle('hidden', name === 'admin');
+      findBar.classList.toggle('hidden', name === 'admin' || name === 'reset-pass');
     }
 
     if (name === 'list' && profile) loadRecords();
@@ -1189,9 +1384,6 @@
     await checkSession();
     if (profile && !pendingEditRecord) {
       toast(`Logged in as ${profile.full_name}`, 'success');
-      if (document.getElementById('edit-id').value) {
-        showTab('create');
-      }
     }
   }
 
@@ -1202,6 +1394,7 @@
     const btn = document.getElementById('save-sticker-btn');
     const vendorName = document.getElementById('f-vendor').value.trim();
     const warehouseName = document.getElementById('f-warehouse').value.trim() || 'Main Warehouse';
+    const invoicePoNo = document.getElementById('f-invoice').value.trim();
     const materialName = document.getElementById('f-item').value.trim();
     const sizeDim = document.getElementById('f-size').value.trim();
     const bagsRaw = document.getElementById('f-bags').value.trim();
@@ -1218,19 +1411,30 @@
     if (!bagsRaw || isNaN(bagsInLot) || bagsInLot < 1) return toast('Lot mein kitne bags hain likhein', 'error');
     if (!lotBatchNo) return toast('Lot / Batch Number likhein', 'error');
 
+    const editId = document.getElementById('edit-id').value;
+    const isEdit = Boolean(editId);
+
+    if (isEdit) {
+      const ok = await showConfirm(
+        'Confirm Sticker Update',
+        `Kya aap sticker ${editId} ke details update karna chahte hain?`,
+        'Save Changes'
+      );
+      if (!ok) return;
+    }
+
     if (!vendors.includes(vendorName)) vendors.unshift(vendorName);
     if (!warehouses.includes(warehouseName)) warehouses.unshift(warehouseName);
     if (!Object.prototype.hasOwnProperty.call(itemsMap, materialName)) itemsMap[materialName] = [];
     if (!itemsMap[materialName].includes(sizeDim)) itemsMap[materialName].unshift(sizeDim);
     syncDatalists();
 
-    const editId = document.getElementById('edit-id').value;
-    const isEdit = Boolean(editId);
     const id = isEdit ? editId : `STK-${Date.now().toString().slice(-7)}`;
 
     const extra = {
       warehouse_name: warehouseName,
-      bags_in_lot: bagsInLot
+      bags_in_lot: bagsInLot,
+      invoice_po_no: invoicePoNo
     };
     dynFields.forEach((f) => {
       const val = document.getElementById(`dyn-${f.field_key}`)?.value.trim();
@@ -1241,6 +1445,7 @@
       id,
       vendor_name: vendorName,
       warehouse_name: warehouseName,
+      invoice_po_no: invoicePoNo,
       material_company: materialName,
       description: description || '',
       size_dim: sizeDim,
@@ -1271,6 +1476,7 @@
         const fallbackPayload = { ...fullPayload };
         delete fallbackPayload.warehouse_name;
         delete fallbackPayload.bags_in_lot;
+        delete fallbackPayload.invoice_po_no;
         res = isEdit
           ? await sb.from('stickers').update(fallbackPayload).eq('id', id).select().single()
           : await sb.from('stickers').insert(fallbackPayload).select().single();
@@ -1306,25 +1512,33 @@
     return item.bags_in_lot ?? item.extra_fields?.bags_in_lot ?? '-';
   }
 
+  function getInvoicePoFromItem(item) {
+    return item.invoice_po_no || item.extra_fields?.invoice_po_no || '';
+  }
+
   function buildQrPlainText(item) {
     const wh = getWarehouseFromItem(item);
     const bags = getBagsFromItem(item);
+    const invPo = getInvoicePoFromItem(item);
     const lines = [
       `Serial: ${item.id}`,
       `Vendor: ${item.vendor_name}`,
-      `Warehouse: ${wh}`,
+      `Warehouse: ${wh}`
+    ];
+    if (invPo) lines.push(`Invoice/PO: ${invPo}`);
+    lines.push(
       `Material: ${item.material_company}`,
       `Size: ${item.size_dim}`,
       `Bags: ${bags}`,
       `Batch: ${item.lot_batch_no}`,
       `Entry Date: ${item.entry_date || '-'}`
-    ];
+    );
     if (item.expiry_date) lines.push(`Expiry: ${item.expiry_date}`);
     if (item.description) lines.push(`Desc: ${item.description}`);
 
     if (item.extra_fields) {
       for (const [k, v] of Object.entries(item.extra_fields)) {
-        if (k === 'warehouse_name' || k === 'bags_in_lot' || !v) continue;
+        if (['warehouse_name', 'bags_in_lot', 'invoice_po_no'].includes(k) || !v) continue;
         lines.push(`${k}: ${v}`);
       }
     }
@@ -1334,8 +1548,9 @@
   function showPreview(item) {
     document.getElementById('print-card').classList.remove('hidden');
     document.getElementById('prev-title').textContent = `${item.id} | ${item.material_company} (${item.size_dim})`;
+    const invPo = getInvoicePoFromItem(item);
     document.getElementById('prev-sub').textContent =
-      `Vendor: ${item.vendor_name} • WH: ${getWarehouseFromItem(item)} • Bags: ${getBagsFromItem(item)} • Batch: ${item.lot_batch_no}`;
+      `Vendor: ${item.vendor_name} • WH: ${getWarehouseFromItem(item)}${invPo ? ` • Inv/PO: ${invPo}` : ''} • Bags: ${getBagsFromItem(item)} • Batch: ${item.lot_batch_no}`;
     document.getElementById('prev-qr-text').textContent =
       `QR Plain Text Data:\n${buildQrPlainText(item)}\n\n1D Barcode Serial: ${item.id}`;
     renderPreviewCodes();
@@ -1435,10 +1650,12 @@
     if (!rec || !profile) return;
     currentItem = rec;
     showTab('create');
+    unlockAllListFields();
     document.getElementById('form-title').textContent = `Edit Sticker (${rec.id})`;
     document.getElementById('edit-id').value = rec.id;
     document.getElementById('f-vendor').value = rec.vendor_name || '';
     document.getElementById('f-warehouse').value = getWarehouseFromItem(rec);
+    document.getElementById('f-invoice').value = getInvoicePoFromItem(rec);
     document.getElementById('f-item').value = rec.material_company || '';
     onItemInput();
     document.getElementById('f-size').value = rec.size_dim || '';
@@ -1461,12 +1678,12 @@
 
   function resetForm() {
     document.getElementById('sticker-form').reset();
+    unlockAllListFields();
     document.getElementById('edit-id').value = '';
-    document.getElementById('form-title').textContent = '1. Vendor, Warehouse & Entry Details';
+    document.getElementById('form-title').textContent = '1. Vendor, Warehouse, Invoice/PO & Entry';
     document.getElementById('save-sticker-btn').textContent = 'Generate QR & Barcode';
     document.getElementById('cancel-edit-btn').classList.add('hidden');
     document.getElementById('f-entry').valueAsDate = new Date();
-    document.getElementById('f-warehouse').value = warehouses[0] || 'Main Warehouse';
     onItemInput();
   }
 
@@ -1484,10 +1701,12 @@
     const q = document.getElementById('list-search').value.toLowerCase();
     const list = records.filter((r) => {
       const wh = getWarehouseFromItem(r).toLowerCase();
+      const invPo = getInvoicePoFromItem(r).toLowerCase();
       return (
         r.id.toLowerCase().includes(q) ||
         r.vendor_name.toLowerCase().includes(q) ||
         wh.includes(q) ||
+        invPo.includes(q) ||
         r.material_company.toLowerCase().includes(q) ||
         r.lot_batch_no.toLowerCase().includes(q)
       );
@@ -1497,6 +1716,7 @@
         .map((r) => {
           const wh = getWarehouseFromItem(r);
           const bags = getBagsFromItem(r);
+          const invPo = getInvoicePoFromItem(r);
           return `
       <div class="item-card">
         <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
@@ -1506,6 +1726,7 @@
         <div class="meta-pills">
           <span class="pill">Vendor: ${escapeHtml(r.vendor_name)}</span>
           <span class="pill">WH: ${escapeHtml(wh)}</span>
+          ${invPo ? `<span class="pill">Inv/PO: ${escapeHtml(invPo)}</span>` : ''}
           <span class="pill">Bags: ${escapeHtml(String(bags))}</span>
           <span class="pill">Batch: ${escapeHtml(r.lot_batch_no)}</span>
           <span class="pill">Entry: ${escapeHtml(r.entry_date || '-')}</span>
@@ -1522,6 +1743,18 @@
     openEditMode(r);
   }
 
+  async function syncUserToGoogleSheet(payload) {
+    if (!https://script.google.com/macros/s/AKfycbys27GiaUdgHu-34BvYRi_ZctT9nYzbGNjOd-UGagirqJlONENhzWb2immiGNd6987a/exec) return;
+    try {
+      await fetch(https://script.google.com/macros/s/AKfycbys27GiaUdgHu-34BvYRi_ZctT9nYzbGNjOd-UGagirqJlONENhzWb2immiGNd6987a/exec, {
+        method: 'POST',
+        mode: 'no-cors',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify(payload)
+      });
+    } catch (e) {}
+  }
+
   async function createUser(e) {
     e.preventDefault();
     const name = document.getElementById('u-name').value.trim();
@@ -1533,10 +1766,25 @@
       return toast('Only Master Admin can create Admin accounts', 'error');
     }
 
+    const ok = await showConfirm(
+      'Create User Account',
+      `Kya aap "${name}" (${email}) ko ${role.toUpperCase()} role ke saath add karna chahte hain?`,
+      'Create User'
+    );
+    if (!ok) return;
+
+    const btn = document.getElementById('create-user-btn');
+    btn.disabled = true;
+    btn.textContent = 'Creating...';
+
     const tempClient = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
       auth: { persistSession: false, autoRefreshToken: false }
     });
     const { data, error } = await tempClient.auth.signUp({ email, password });
+
+    btn.disabled = false;
+    btn.textContent = 'Create Account & Sync Sheet';
+
     if (error) return toast(error.message, 'error');
 
     if (data.user) {
@@ -1549,10 +1797,27 @@
         created_by: profile.full_name
       });
       if (pErr) return toast(pErr.message, 'error');
+
+      await syncUserToGoogleSheet({
+        action: 'upsert_user',
+        full_name: name,
+        email,
+        role,
+        is_active: true,
+        created_by: profile.full_name
+      });
+
       toast(`Account created for ${name}`, 'success');
       e.target.reset();
       loadUsers();
     }
+  }
+
+  function isMasterAdminUser(u) {
+    return (
+      u.role === 'master_admin' ||
+      String(u.email || '').trim().toLowerCase() === 'sagarherole05@gmail.com'
+    );
   }
 
   async function loadUsers() {
@@ -1563,25 +1828,25 @@
     document.getElementById('users-container').innerHTML =
       usersList
         .map((u) => {
-          const isMaster = u.role === 'master_admin';
-          const canManage = profile.role === 'master_admin' || (!isMaster && u.role !== 'admin');
+          const isMaster = isMasterAdminUser(u);
+          const canManage = !isMaster && (profile.role === 'master_admin' || u.role !== 'admin');
           return `
         <div class="user-row-card">
           <div>
             <div><b>${escapeHtml(u.full_name)}</b> (${escapeHtml(u.email)})</div>
             <div style="font-size:11.5px; color:var(--muted); margin-top:2px;">
-              Status: <b>${u.is_active ? 'ACTIVE' : 'BLOCKED'}</b> • Role: <span class="badge ${isMaster ? 'master' : ''}">${escapeHtml(u.role.toUpperCase())}</span>
+              Status: <b>${u.is_active ? 'ACTIVE' : 'BLOCKED'}</b> • Role: <span class="badge ${isMaster ? 'master' : ''}">${escapeHtml((isMaster ? 'MASTER ADMIN' : u.role).toUpperCase())}</span>
             </div>
           </div>
           ${
             canManage
               ? `<div class="user-actions">
                   <button type="button" class="btn btn-sm btn-outline" onclick='startEditUser(${JSON.stringify(u).replace(/'/g, "&#39;")})'>Edit</button>
-                  <button type="button" class="btn btn-sm btn-outline" onclick="quickToggleRole('${escapeAttr(u.id)}', '${escapeAttr(u.role)}')">${u.role === 'admin' ? 'Make Sub-User' : 'Make Admin'}</button>
+                  <button type="button" class="btn btn-sm btn-outline" onclick="quickToggleRole('${escapeAttr(u.id)}', '${escapeAttr(u.email)}', '${escapeAttr(u.full_name)}', '${escapeAttr(u.role)}', ${u.is_active !== false})">${u.role === 'admin' ? 'Make Sub-User' : 'Make Admin'}</button>
                   <button type="button" class="btn btn-sm btn-outline" onclick="sendPasswordReset('${escapeAttr(u.email)}')">Reset Pass</button>
                   <button type="button" class="btn btn-sm btn-danger" onclick="deleteUserProfile('${escapeAttr(u.id)}', '${escapeAttr(u.email)}')">Delete</button>
                 </div>`
-              : `<span style="font-size:11.5px; color:var(--muted);">Protected</span>`
+              : `<span class="badge master">MASTER ADMIN (PROTECTED)</span>`
           }
         </div>
       `;
@@ -1590,8 +1855,10 @@
   }
 
   function startEditUser(u) {
+    if (isMasterAdminUser(u)) return;
     document.getElementById('edit-user-card').classList.remove('hidden');
     document.getElementById('eu-id').value = u.id;
+    document.getElementById('eu-email').value = u.email || '';
     document.getElementById('eu-name').value = u.full_name || '';
     document.getElementById('eu-role').value = u.role === 'admin' ? 'admin' : 'user';
     document.getElementById('eu-active').value = String(u.is_active !== false);
@@ -1605,6 +1872,7 @@
 
   async function saveEditedUser() {
     const id = document.getElementById('eu-id').value;
+    const email = document.getElementById('eu-email').value;
     const fullName = document.getElementById('eu-name').value.trim();
     const role = document.getElementById('eu-role').value;
     const isActive = document.getElementById('eu-active').value === 'true';
@@ -1614,41 +1882,94 @@
       return toast('Only Master Admin can assign Admin role', 'error');
     }
 
+    const ok = await showConfirm(
+      'Confirm User Update',
+      `Save changes for ${fullName} (${role.toUpperCase()}, ${isActive ? 'ACTIVE' : 'BLOCKED'})?`,
+      'Save Changes'
+    );
+    if (!ok) return;
+
     const { error } = await sb
       .from('profiles')
       .update({ full_name: fullName, role, is_active: isActive })
       .eq('id', id);
 
     if (error) return toast('Update failed: ' + error.message, 'error');
+
+    await syncUserToGoogleSheet({
+      action: 'upsert_user',
+      full_name: fullName,
+      email,
+      role,
+      is_active: isActive,
+      created_by: profile.full_name
+    });
+
     toast('User updated', 'success');
     cancelEditUser();
     loadUsers();
   }
 
-  async function quickToggleRole(id, currentRole) {
+  async function quickToggleRole(id, email, fullName, currentRole, isActive) {
     const nextRole = currentRole === 'admin' ? 'user' : 'admin';
     if (nextRole === 'admin' && profile.role !== 'master_admin') {
       return toast('Only Master Admin can promote to Admin', 'error');
     }
+    const ok = await showConfirm(
+      'Change User Role',
+      `Kya aap ${fullName} ka role ${nextRole.toUpperCase()} karna chahte hain?`,
+      'Change Role'
+    );
+    if (!ok) return;
+
     const { error } = await sb.from('profiles').update({ role: nextRole }).eq('id', id);
     if (error) return toast('Role change failed: ' + error.message, 'error');
+
+    await syncUserToGoogleSheet({
+      action: 'upsert_user',
+      full_name: fullName,
+      email,
+      role: nextRole,
+      is_active: isActive,
+      created_by: profile.full_name
+    });
+
     toast(`Role changed to ${nextRole.toUpperCase()}`, 'success');
     loadUsers();
   }
 
   async function sendPasswordReset(email) {
     if (!email) return;
-    const redirectTo = `${window.location.origin}${window.location.pathname}`;
-    const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo });
+    const ok = await showConfirm(
+      'Send Password Reset Link',
+      `${email} par password reset link bhejna hai?`,
+      'Send Link'
+    );
+    if (!ok) return;
+
+    const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: LIVE_APP_URL });
     if (error) return toast('Password reset error: ' + error.message, 'error');
     toast(`Password reset link sent to ${email}`, 'success');
   }
 
   async function deleteUserProfile(id, email) {
-    if (!confirm(`Delete user ${email}?`)) return;
+    const ok = await showConfirm(
+      'Delete User Account',
+      `Kya aap permanently "${email}" ko delete karna chahte hain?`,
+      'Yes, Delete',
+      true
+    );
+    if (!ok) return;
+
     const { error } = await sb.from('profiles').delete().eq('id', id);
     if (error) return toast('Delete failed: ' + error.message, 'error');
-    toast('User profile deleted', 'success');
+
+    await syncUserToGoogleSheet({
+      action: 'delete_user',
+      email
+    });
+
+    toast('User deleted', 'success');
     loadUsers();
   }
 
