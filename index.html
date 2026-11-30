@@ -10,6 +10,7 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js"></script>
+  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
 
   <style>
     :root {
@@ -32,7 +33,15 @@
       margin: 0;
       background: var(--bg);
       color: var(--text);
-      padding-bottom: 32px;
+      padding-bottom: 36px;
+    }
+
+    @keyframes applyFlash {
+      0% { background: #dcfce7; border-color: var(--success); transform: scale(1.01); }
+      100% { background: #ffffff; border-color: var(--border); transform: scale(1); }
+    }
+    .field-applied {
+      animation: applyFlash 0.65s ease;
     }
 
     #toast-wrap {
@@ -217,12 +226,42 @@
       box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
     }
 
-    .lookup-row {
+    .inline-submit-row {
+      display: flex;
+      gap: 6px;
+      align-items: stretch;
+    }
+    .inline-submit-row input {
+      flex: 1;
+    }
+
+    .find-bar {
+      background: #ffffff;
+      border: 1px solid #cbd5e1;
+      border-radius: 12px;
+      padding: 10px 12px;
+      margin-bottom: 14px;
+      box-shadow: 0 1px 4px rgba(15, 23, 42, 0.05);
+    }
+    .find-bar-row {
       display: flex;
       gap: 8px;
+      align-items: center;
+      flex-wrap: wrap;
     }
-    .lookup-row input {
+    .find-bar-row input {
       flex: 1;
+      min-width: 180px;
+      padding: 8px 11px;
+      font-size: 13.5px;
+    }
+    #qr-reader-box {
+      margin-top: 10px;
+      border: 1px solid #cbd5e1;
+      border-radius: 10px;
+      overflow: hidden;
+      background: #0f172a;
+      padding: 6px;
     }
 
     .btn {
@@ -274,6 +313,24 @@
     .detail-row span:last-child {
       font-weight: 600;
       text-align: right;
+    }
+    .user-row-card {
+      border: 1px solid #e2e8f0;
+      border-radius: 10px;
+      padding: 11px 12px;
+      margin-bottom: 8px;
+      background: #f8fafc;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .user-actions {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      align-items: center;
     }
     .item-card {
       border: 1px solid #e2e8f0;
@@ -394,25 +451,34 @@
 
 <div class="container">
 
-  <!-- Barcode Serial Lookup Card (Works anytime; Enter submits) -->
-  <div class="card">
-    <div class="card-header-row">
-      <h2>Barcode Serial Lookup & Edit</h2>
-      <span class="card-tag">1D SERIAL</span>
-    </div>
-    <div class="lookup-row">
+  <!-- Top Find by Serial + Scanner (Hidden automatically in Admin tab) -->
+  <div id="find-by-serial-bar" class="find-bar">
+    <div class="find-bar-row">
       <input
         type="text"
         id="serial-lookup-input"
-        placeholder="Scan or enter Barcode Serial (e.g. STK-1234567) and press Enter"
+        placeholder="Find by Serial (e.g. STK-1234567) — type or scan"
         onkeydown="if(event.key==='Enter'){ event.preventDefault(); lookupSerial(this.value); }"
       />
       <button
         type="button"
-        class="btn btn-outline"
-        style="width:auto;"
+        class="btn btn-sm btn-outline"
         onclick="lookupSerial(document.getElementById('serial-lookup-input').value)"
       >Find</button>
+      <button
+        type="button"
+        class="btn btn-sm btn-primary"
+        style="width:auto;"
+        id="toggle-scan-btn"
+        onclick="toggleScanner()"
+      >Scan</button>
+    </div>
+    <div id="qr-reader-box" class="hidden">
+      <div id="qr-reader"></div>
+      <div style="margin-top:6px; display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+        <input type="file" accept="image/*" style="width:auto; background:#fff; padding:4px; font-size:12px;" onchange="scanImageFile(this)" />
+        <button type="button" class="btn btn-sm btn-danger" onclick="stopScanner()">Close Scanner</button>
+      </div>
     </div>
   </div>
 
@@ -446,7 +512,21 @@
         <div class="grid-3">
           <div class="form-group">
             <label>Vendor / Company Name *</label>
-            <input type="text" id="f-vendor" list="dl-vendor" autocomplete="off" placeholder="Select or type Vendor" />
+            <div class="inline-submit-row">
+              <input
+                type="text"
+                id="f-vendor"
+                list="dl-vendor"
+                autocomplete="off"
+                placeholder="Select or type Vendor"
+                onkeydown="if(event.key==='Enter'){ event.preventDefault(); submitSideField('f-vendor', 'Vendor'); }"
+              />
+              <button
+                type="button"
+                class="btn btn-sm btn-outline"
+                onclick="submitSideField('f-vendor', 'Vendor')"
+              >Submit</button>
+            </div>
             <datalist id="dl-vendor"></datalist>
           </div>
 
@@ -472,7 +552,22 @@
         <div class="grid-2">
           <div class="form-group">
             <label>Material / Item Name *</label>
-            <input type="text" id="f-item" list="dl-item" autocomplete="off" oninput="onItemInput()" placeholder="Select or type Material" />
+            <div class="inline-submit-row">
+              <input
+                type="text"
+                id="f-item"
+                list="dl-item"
+                autocomplete="off"
+                oninput="onItemInput()"
+                placeholder="Select or type Material"
+                onkeydown="if(event.key==='Enter'){ event.preventDefault(); submitSideField('f-item', 'Material'); }"
+              />
+              <button
+                type="button"
+                class="btn btn-sm btn-outline"
+                onclick="submitSideField('f-item', 'Material')"
+              >Submit</button>
+            </div>
             <datalist id="dl-item"></datalist>
           </div>
 
@@ -566,14 +661,14 @@
     </div>
   </section>
 
-  <!-- Admin (Create User Card at Top) -->
+  <!-- Admin -->
   <section id="tab-admin" class="hidden">
     <div class="card">
       <div class="card-header-row">
-        <h2>Create Sub-User / Admin Account</h2>
+        <h2 id="user-form-heading">Create Sub-User / Admin Account</h2>
         <span class="card-tag">USER ACCESS</span>
       </div>
-      <form onsubmit="createUser(event)" onkeydown="handleFormEnter(event)">
+      <form id="user-manage-form" onsubmit="createUser(event)" onkeydown="handleFormEnter(event)">
         <div class="grid-2">
           <div class="form-group">
             <label>Full Name *</label>
@@ -601,9 +696,39 @@
       </form>
     </div>
 
+    <!-- Edit User Modal/Card when Edit is clicked -->
+    <div id="edit-user-card" class="card hidden">
+      <div class="card-header-row">
+        <h2>Edit User Details & Role</h2>
+        <button type="button" class="btn btn-sm btn-outline" onclick="cancelEditUser()">Cancel</button>
+      </div>
+      <input type="hidden" id="eu-id" />
+      <div class="grid-3">
+        <div class="form-group">
+          <label>Full Name</label>
+          <input type="text" id="eu-name" />
+        </div>
+        <div class="form-group">
+          <label>Role</label>
+          <select id="eu-role">
+            <option value="user">Sub-User</option>
+            <option value="admin">Admin</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Status</label>
+          <select id="eu-active">
+            <option value="true">ACTIVE</option>
+            <option value="false">BLOCKED</option>
+          </select>
+        </div>
+      </div>
+      <button type="button" class="btn btn-primary" onclick="saveEditedUser()">Save User Changes</button>
+    </div>
+
     <div class="card">
       <div class="card-header-row">
-        <h2>Users List (Status Controlled via Sheet)</h2>
+        <h2>Users List (Edit, Role, Password Reset, Delete)</h2>
       </div>
       <div id="users-container"></div>
     </div>
@@ -645,8 +770,11 @@
   let itemsMap = {};
   let dynFields = [];
   let records = [];
+  let usersList = [];
   let currentItem = null;
   let pendingEditRecord = null;
+  let html5QrScanner = null;
+  let currentTabName = 'login';
 
   function toast(msg, type = 'info') {
     const wrap = document.getElementById('toast-wrap');
@@ -670,6 +798,29 @@
     }
   }
 
+  function submitSideField(inputId, labelText) {
+    const inp = document.getElementById(inputId);
+    const val = inp.value.trim();
+    if (!val) {
+      toast(`${labelText} naam likhein ya chunein`, 'error');
+      inp.focus();
+      return;
+    }
+    if (inputId === 'f-vendor' && !vendors.includes(val)) {
+      vendors.unshift(val);
+      syncDatalists();
+    }
+    if (inputId === 'f-item') {
+      if (!Object.prototype.hasOwnProperty.call(itemsMap, val)) itemsMap[val] = [];
+      syncDatalists();
+      onItemInput();
+    }
+    inp.classList.remove('field-applied');
+    void inp.offsetWidth;
+    inp.classList.add('field-applied');
+    toast(`${labelText} "${val}" set`, 'success');
+  }
+
   window.addEventListener('DOMContentLoaded', async () => {
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.register('./sw.js').catch(() => {});
@@ -687,9 +838,81 @@
     }
   });
 
+  function extractSerialId(raw) {
+    const str = String(raw || '').trim();
+    if (!str) return '';
+    try {
+      if (str.startsWith('http://') || str.startsWith('https://')) {
+        const u = new URL(str);
+        return (u.searchParams.get('view') || u.searchParams.get('id') || str).trim();
+      }
+    } catch (e) {}
+    const match = str.match(/STK-[A-Za-z0-9_-]+/);
+    return match ? match[0] : str;
+  }
+
+  async function toggleScanner() {
+    const box = document.getElementById('qr-reader-box');
+    if (!box.classList.contains('hidden')) {
+      await stopScanner();
+      return;
+    }
+    box.classList.remove('hidden');
+    if (typeof Html5Qrcode === 'undefined') {
+      toast('Scanner library not loaded', 'error');
+      return;
+    }
+    try {
+      html5QrScanner = new Html5Qrcode('qr-reader');
+      await html5QrScanner.start(
+        { facingMode: 'environment' },
+        { fps: 10, qrbox: { width: 220, height: 140 } },
+        async (decodedText) => {
+          const serial = extractSerialId(decodedText);
+          document.getElementById('serial-lookup-input').value = serial;
+          await stopScanner();
+          await lookupSerial(serial);
+        },
+        () => {}
+      );
+    } catch (err) {
+      toast('Camera open nahi ho saka—photo upload use karein ya serial likhein', 'error');
+    }
+  }
+
+  async function stopScanner() {
+    const box = document.getElementById('qr-reader-box');
+    box.classList.add('hidden');
+    if (html5QrScanner) {
+      try {
+        await html5QrScanner.stop();
+        html5QrScanner.clear();
+      } catch (e) {}
+      html5QrScanner = null;
+    }
+  }
+
+  async function scanImageFile(inputEl) {
+    const file = inputEl.files && inputEl.files[0];
+    if (!file || typeof Html5Qrcode === 'undefined') return;
+    try {
+      const tempScanner = new Html5Qrcode('qr-reader');
+      const decoded = await tempScanner.scanFile(file, true);
+      const serial = extractSerialId(decoded);
+      document.getElementById('serial-lookup-input').value = serial;
+      await stopScanner();
+      await lookupSerial(serial);
+    } catch (e) {
+      toast('Image se code read nahi ho saka', 'error');
+    } finally {
+      inputEl.value = '';
+    }
+  }
+
   async function lookupSerial(rawId) {
-    const serialId = String(rawId || '').trim();
-    if (!serialId) return toast('Serial number enter karein', 'error');
+    const serialId = extractSerialId(rawId);
+    if (!serialId) return toast('Serial number enter ya scan karein', 'error');
+    document.getElementById('serial-lookup-input').value = serialId;
 
     showTab('view');
     document.getElementById('pub-view-title').textContent = `Serial: ${serialId}`;
@@ -920,6 +1143,7 @@
   }
 
   function showTab(name) {
+    currentTabName = name;
     ['view', 'create', 'list', 'admin', 'login'].forEach((t) => {
       const sec = document.getElementById(`tab-${t}`);
       if (sec) sec.classList.add('hidden');
@@ -930,6 +1154,13 @@
     if (activeSec) activeSec.classList.remove('hidden');
     const activeNav = document.getElementById(`nav-${name}`);
     if (activeNav) activeNav.classList.add('active');
+
+    // Hide Find by Serial bar inside Admin tab
+    const findBar = document.getElementById('find-by-serial-bar');
+    if (findBar) {
+      findBar.classList.toggle('hidden', name === 'admin');
+    }
+
     if (name === 'list' && profile) loadRecords();
     if (name === 'admin' && profile) loadUsers();
   }
@@ -1075,7 +1306,6 @@
     return item.bags_in_lot ?? item.extra_fields?.bags_in_lot ?? '-';
   }
 
-  // Plain text data directly inside QR code (no URL)
   function buildQrPlainText(item) {
     const wh = getWarehouseFromItem(item);
     const bags = getBagsFromItem(item);
@@ -1326,17 +1556,100 @@
   }
 
   async function loadUsers() {
-    const { data } = await sb.from('profiles').select('*').order('created_at');
-    document.getElementById('users-container').innerHTML = (data || [])
-      .map(
-        (u) => `
-      <div class="detail-row">
-        <span>${escapeHtml(u.full_name)} (${escapeHtml(u.email)}) — <b>${u.is_active ? 'ACTIVE' : 'BLOCKED'}</b></span>
-        <span class="badge ${u.role === 'master_admin' ? 'master' : ''}">${u.role.toUpperCase()}</span>
-      </div>
-    `
-      )
-      .join('');
+    const { data, error } = await sb.from('profiles').select('*').order('created_at');
+    if (error) return toast('Users load error: ' + error.message, 'error');
+    usersList = data || [];
+
+    document.getElementById('users-container').innerHTML =
+      usersList
+        .map((u) => {
+          const isMaster = u.role === 'master_admin';
+          const canManage = profile.role === 'master_admin' || (!isMaster && u.role !== 'admin');
+          return `
+        <div class="user-row-card">
+          <div>
+            <div><b>${escapeHtml(u.full_name)}</b> (${escapeHtml(u.email)})</div>
+            <div style="font-size:11.5px; color:var(--muted); margin-top:2px;">
+              Status: <b>${u.is_active ? 'ACTIVE' : 'BLOCKED'}</b> • Role: <span class="badge ${isMaster ? 'master' : ''}">${escapeHtml(u.role.toUpperCase())}</span>
+            </div>
+          </div>
+          ${
+            canManage
+              ? `<div class="user-actions">
+                  <button type="button" class="btn btn-sm btn-outline" onclick='startEditUser(${JSON.stringify(u).replace(/'/g, "&#39;")})'>Edit</button>
+                  <button type="button" class="btn btn-sm btn-outline" onclick="quickToggleRole('${escapeAttr(u.id)}', '${escapeAttr(u.role)}')">${u.role === 'admin' ? 'Make Sub-User' : 'Make Admin'}</button>
+                  <button type="button" class="btn btn-sm btn-outline" onclick="sendPasswordReset('${escapeAttr(u.email)}')">Reset Pass</button>
+                  <button type="button" class="btn btn-sm btn-danger" onclick="deleteUserProfile('${escapeAttr(u.id)}', '${escapeAttr(u.email)}')">Delete</button>
+                </div>`
+              : `<span style="font-size:11.5px; color:var(--muted);">Protected</span>`
+          }
+        </div>
+      `;
+        })
+        .join('') || '<p>No users found.</p>';
+  }
+
+  function startEditUser(u) {
+    document.getElementById('edit-user-card').classList.remove('hidden');
+    document.getElementById('eu-id').value = u.id;
+    document.getElementById('eu-name').value = u.full_name || '';
+    document.getElementById('eu-role').value = u.role === 'admin' ? 'admin' : 'user';
+    document.getElementById('eu-active').value = String(u.is_active !== false);
+    document.getElementById('edit-user-card').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }
+
+  function cancelEditUser() {
+    document.getElementById('edit-user-card').classList.add('hidden');
+    document.getElementById('eu-id').value = '';
+  }
+
+  async function saveEditedUser() {
+    const id = document.getElementById('eu-id').value;
+    const fullName = document.getElementById('eu-name').value.trim();
+    const role = document.getElementById('eu-role').value;
+    const isActive = document.getElementById('eu-active').value === 'true';
+
+    if (!id || !fullName) return toast('Name required', 'error');
+    if (role === 'admin' && profile.role !== 'master_admin') {
+      return toast('Only Master Admin can assign Admin role', 'error');
+    }
+
+    const { error } = await sb
+      .from('profiles')
+      .update({ full_name: fullName, role, is_active: isActive })
+      .eq('id', id);
+
+    if (error) return toast('Update failed: ' + error.message, 'error');
+    toast('User updated', 'success');
+    cancelEditUser();
+    loadUsers();
+  }
+
+  async function quickToggleRole(id, currentRole) {
+    const nextRole = currentRole === 'admin' ? 'user' : 'admin';
+    if (nextRole === 'admin' && profile.role !== 'master_admin') {
+      return toast('Only Master Admin can promote to Admin', 'error');
+    }
+    const { error } = await sb.from('profiles').update({ role: nextRole }).eq('id', id);
+    if (error) return toast('Role change failed: ' + error.message, 'error');
+    toast(`Role changed to ${nextRole.toUpperCase()}`, 'success');
+    loadUsers();
+  }
+
+  async function sendPasswordReset(email) {
+    if (!email) return;
+    const redirectTo = `${window.location.origin}${window.location.pathname}`;
+    const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo });
+    if (error) return toast('Password reset error: ' + error.message, 'error');
+    toast(`Password reset link sent to ${email}`, 'success');
+  }
+
+  async function deleteUserProfile(id, email) {
+    if (!confirm(`Delete user ${email}?`)) return;
+    const { error } = await sb.from('profiles').delete().eq('id', id);
+    if (error) return toast('Delete failed: ' + error.message, 'error');
+    toast('User profile deleted', 'success');
+    loadUsers();
   }
 
   function escapeHtml(str) {
