@@ -1,0 +1,1021 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>MMS Smart QR & Barcode Portal</title>
+  <link rel="manifest" href="manifest.json" />
+  <meta name="theme-color" content="#0f172a" />
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js"></script>
+  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+
+  <style>
+    :root {
+      --primary: #2563eb;
+      --primary-dark: #1d4ed8;
+      --bg: #f1f5f9;
+      --card: #ffffff;
+      --text: #0f172a;
+      --muted: #64748b;
+      --border: #cbd5e1;
+      --danger: #dc2626;
+      --success: #16a34a;
+    }
+    * {
+      box-sizing: border-box;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      padding-bottom: 78px;
+    }
+
+    #toast-wrap {
+      position: fixed;
+      top: 14px;
+      left: 14px;
+      right: 14px;
+      z-index: 9999;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      pointer-events: none;
+    }
+    .toast {
+      background: #1e293b;
+      color: #fff;
+      padding: 12px 16px;
+      border-radius: 10px;
+      margin-bottom: 8px;
+      font-size: 13.5px;
+      font-weight: 600;
+      max-width: 420px;
+      width: 100%;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.2);
+      border-left: 5px solid var(--primary);
+      transition: opacity 0.3s ease;
+    }
+    .toast.error {
+      background: #450a0a;
+      border-left-color: var(--danger);
+    }
+    .toast.success {
+      background: #052e16;
+      border-left-color: var(--success);
+    }
+
+    header {
+      background: #0f172a;
+      color: #fff;
+      padding: 12px 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      position: sticky;
+      top: 0;
+      z-index: 100;
+    }
+    header h1 {
+      margin: 0;
+      font-size: 16px;
+    }
+    .badge {
+      font-size: 11px;
+      padding: 3px 8px;
+      border-radius: 99px;
+      background: #334155;
+      color: #f8fafc;
+      font-weight: 600;
+    }
+    .badge.master {
+      background: #b45309;
+    }
+    .badge.admin {
+      background: #1d4ed8;
+    }
+
+    .container {
+      max-width: 900px;
+      margin: 14px auto;
+      padding: 0 12px;
+    }
+    .card {
+      background: var(--card);
+      border-radius: 12px;
+      padding: 16px;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+      margin-bottom: 14px;
+      border: 1px solid #e2e8f0;
+    }
+    .card h2 {
+      margin: 0 0 12px 0;
+      font-size: 15.5px;
+      border-bottom: 1px solid #e2e8f0;
+      padding-bottom: 8px;
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+    @media (max-width: 600px) {
+      .grid-2 {
+        grid-template-columns: 1fr;
+      }
+    }
+    .form-group {
+      margin-bottom: 12px;
+    }
+    label {
+      display: block;
+      font-size: 12px;
+      font-weight: 600;
+      color: #334155;
+      margin-bottom: 4px;
+    }
+    input, select {
+      width: 100%;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 14px;
+      background: #fff;
+      outline: none;
+    }
+    input:focus, select:focus {
+      border-color: var(--primary);
+    }
+
+    .btn {
+      padding: 10px 14px;
+      border: none;
+      border-radius: 8px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+    .btn-primary {
+      background: var(--primary);
+      color: #fff;
+      width: 100%;
+    }
+    .btn-outline {
+      background: #fff;
+      border: 1px solid var(--border);
+      color: var(--text);
+    }
+    .btn-danger {
+      background: var(--danger);
+      color: #fff;
+    }
+    .btn-sm {
+      padding: 6px 10px;
+      font-size: 12px;
+    }
+
+    nav.bottom-nav {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      background: #fff;
+      border-top: 1px solid var(--border);
+      display: flex;
+      justify-content: space-around;
+      padding: 8px 0;
+      z-index: 100;
+    }
+    .nav-btn {
+      background: none;
+      border: none;
+      color: var(--muted);
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .nav-btn.active {
+      color: var(--primary);
+    }
+
+    .detail-row {
+      display: flex;
+      justify-content: space-between;
+      padding: 9px 0;
+      border-bottom: 1px solid #f1f5f9;
+      font-size: 13.5px;
+    }
+    .detail-row span:first-child {
+      color: var(--muted);
+      font-weight: 600;
+    }
+    .detail-row span:last-child {
+      font-weight: 600;
+      text-align: right;
+      max-width: 62%;
+    }
+    .audit-box {
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      padding: 10px;
+      font-size: 12px;
+      color: #475569;
+      margin-top: 12px;
+    }
+    .item-card {
+      border: 1px solid #e2e8f0;
+      border-radius: 10px;
+      padding: 12px;
+      margin-bottom: 10px;
+      background: #fff;
+    }
+    .hidden {
+      display: none !important;
+    }
+
+    #print-sheet {
+      display: none;
+    }
+    @media print {
+      body * {
+        visibility: hidden;
+      }
+      body {
+        background: #fff;
+        margin: 0;
+        padding: 0;
+      }
+      #print-sheet, #print-sheet * {
+        visibility: visible;
+      }
+      #print-sheet {
+        display: grid !important;
+        position: absolute;
+        left: 0;
+        top: 0;
+        width: 210mm;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 3mm;
+        padding: 6mm;
+      }
+      .print-cell {
+        border: 0.4pt dashed #94a3b8;
+        padding: 2.5mm;
+        text-align: center;
+        page-break-inside: avoid;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+      }
+      .print-title {
+        font-size: 7.2pt;
+        font-weight: 700;
+        margin-bottom: 1.5mm;
+        max-width: 100%;
+        overflow: hidden;
+        white-space: nowrap;
+        text-overflow: ellipsis;
+      }
+      .print-meta {
+        font-size: 6.5pt;
+        margin-top: 1mm;
+      }
+      .print-qr img, .print-qr canvas {
+        width: 22mm !important;
+        height: 22mm !important;
+      }
+      .print-barcode svg {
+        width: 42mm !important;
+        height: 11mm !important;
+      }
+    }
+  </style>
+</head>
+<body>
+
+<div id="toast-wrap"></div>
+
+<header>
+  <div>
+    <h1>MMS QR & Barcode</h1>
+    <small id="user-sub" style="color:#94a3b8; font-size:11px;">Public Scan View</small>
+  </div>
+  <div style="display:flex; align-items:center; gap:8px;">
+    <span id="role-badge" class="badge">GUEST</span>
+    <button id="auth-btn" class="btn btn-sm btn-primary" style="width:auto;" onclick="showTab('login')">Login</button>
+  </div>
+</header>
+
+<div class="container">
+
+  <section id="tab-scan">
+    <div class="card">
+      <h2>Scan QR / Barcode or Search ID</h2>
+      <div style="display:flex; gap:8px; margin-bottom:10px;">
+        <input type="text" id="search-id-input" placeholder="Enter Sticker ID (e.g. STK-1234567)" />
+        <button class="btn btn-primary" style="width:auto;" onclick="loadStickerById(document.getElementById('search-id-input').value.trim())">Find</button>
+      </div>
+      <button class="btn btn-outline" style="width:100%;" onclick="toggleScanner()">Scan QR or 1D Barcode</button>
+      <div id="reader" class="hidden" style="margin-top:12px;"></div>
+    </div>
+
+    <div id="scanned-card" class="card hidden">
+      <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid #e2e8f0; padding-bottom:8px; margin-bottom:8px;">
+        <h2 style="border:none; margin:0; padding:0;" id="view-id"></h2>
+        <button id="edit-btn" class="btn btn-sm btn-primary hidden" style="width:auto;" onclick="openEditMode()">Edit</button>
+      </div>
+      <div id="view-rows"></div>
+      <div id="view-audit" class="audit-box"></div>
+    </div>
+  </section>
+
+  <section id="tab-create" class="hidden">
+    <div class="card">
+      <h2 id="form-title">Create New Sticker</h2>
+      <form id="sticker-form" onsubmit="saveSticker(event)">
+        <input type="hidden" id="edit-id" />
+
+        <div class="grid-2">
+          <div class="form-group">
+            <label>Company / Vendor Name *</label>
+            <select id="f-vendor" required onchange="toggleCustomInput('f-vendor', 'f-vendor-custom')"></select>
+            <input type="text" id="f-vendor-custom" class="hidden" style="margin-top:6px;" placeholder="Enter custom Vendor Name" />
+          </div>
+
+          <div class="form-group">
+            <label>Material / Item Name *</label>
+            <select id="f-item" required onchange="onItemChange()"></select>
+            <input type="text" id="f-item-custom" class="hidden" style="margin-top:6px;" placeholder="Enter custom Item Name" />
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="form-group">
+            <label>Size (Item-Wise) *</label>
+            <select id="f-size" required onchange="toggleCustomInput('f-size', 'f-size-custom')"></select>
+            <input type="text" id="f-size-custom" class="hidden" style="margin-top:6px;" placeholder="Enter custom Size" />
+          </div>
+
+          <div class="form-group">
+            <label>Lot / Batch Number *</label>
+            <input type="text" id="f-lot" required placeholder="e.g. LOT-2026-01" />
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label>Material Description *</label>
+          <input type="text" id="f-desc" required placeholder="e.g. Hot Dip Galvanized Structural Member" />
+        </div>
+
+        <div class="grid-2">
+          <div class="form-group">
+            <label>Warehouse Entry Date *</label>
+            <input type="date" id="f-entry" required />
+          </div>
+          <div class="form-group">
+            <label>Expiry Date (Optional)</label>
+            <input type="date" id="f-expiry" />
+          </div>
+        </div>
+
+        <div id="dyn-fields" class="grid-2"></div>
+
+        <div style="display:flex; gap:8px; margin-top:8px;">
+          <button type="submit" class="btn btn-primary" id="save-sticker-btn">Generate QR & Barcode</button>
+          <button type="button" id="cancel-edit-btn" class="btn btn-outline hidden" onclick="resetForm()">Cancel</button>
+        </div>
+      </form>
+    </div>
+
+    <div id="print-card" class="card hidden">
+      <h2>Print HD A4 Stickers</h2>
+      <div style="text-align:center; border:1px dashed #94a3b8; border-radius:8px; padding:10px; margin-bottom:12px;">
+        <div id="prev-title" style="font-size:12px; font-weight:700; margin-bottom:6px;"></div>
+        <div id="prev-qr" style="display:inline-block;"></div>
+        <div><svg id="prev-bar" style="margin-top:6px;"></svg></div>
+      </div>
+      <div class="grid-2">
+        <div class="form-group">
+          <label>Code Type</label>
+          <select id="p-type">
+            <option value="both">QR + Barcode Both</option>
+            <option value="qr">QR Code Only</option>
+            <option value="barcode">Barcode Only</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Sticker Count on A4</label>
+          <input type="number" id="p-qty" value="24" min="1" max="200" />
+        </div>
+      </div>
+      <button class="btn btn-primary" onclick="printSheet()">Print A4 Sheet</button>
+    </div>
+  </section>
+
+  <section id="tab-list" class="hidden">
+    <div class="card">
+      <h2>Stickers & User Edit Status</h2>
+      <input type="text" id="list-search" placeholder="Search ID, Vendor, Item, Batch..." oninput="renderList()" style="margin-bottom:12px;" />
+      <div id="list-container"></div>
+    </div>
+  </section>
+
+  <section id="tab-admin" class="hidden">
+    <div class="card">
+      <h2>Create Sub-User / Admin Account</h2>
+      <form onsubmit="createUser(event)">
+        <div class="grid-2">
+          <div class="form-group">
+            <label>Full Name *</label>
+            <input type="text" id="u-name" required />
+          </div>
+          <div class="form-group">
+            <label>Role *</label>
+            <select id="u-role">
+              <option value="user">Sub-User</option>
+              <option value="admin" id="opt-admin">Admin</option>
+            </select>
+          </div>
+        </div>
+        <div class="grid-2">
+          <div class="form-group">
+            <label>Email *</label>
+            <input type="email" id="u-email" required />
+          </div>
+          <div class="form-group">
+            <label>Password (min 6 chars) *</label>
+            <input type="password" id="u-pass" required minlength="6" />
+          </div>
+        </div>
+        <button type="submit" class="btn btn-primary">Create Account</button>
+      </form>
+    </div>
+
+    <div class="card">
+      <h2>Users List (Status Controlled via Sheet)</h2>
+      <div id="users-container"></div>
+    </div>
+  </section>
+
+  <section id="tab-login" class="hidden">
+    <div class="card" style="max-width:400px; margin:20px auto;">
+      <h2>Account Login</h2>
+      <form onsubmit="loginUser(event)">
+        <div class="form-group">
+          <label>Email</label>
+          <input type="email" id="l-email" required />
+        </div>
+        <div class="form-group">
+          <label>Password</label>
+          <input type="password" id="l-pass" required />
+        </div>
+        <div id="l-err" class="hidden" style="color:var(--danger); font-size:13px; font-weight:600; margin-bottom:10px;"></div>
+        <button type="submit" class="btn btn-primary" id="l-btn">Login</button>
+      </form>
+    </div>
+  </section>
+
+</div>
+
+<div id="print-sheet"></div>
+
+<nav class="bottom-nav">
+  <button class="nav-btn active" id="nav-scan" onclick="showTab('scan')">Scan</button>
+  <button class="nav-btn hidden" id="nav-create" onclick="showTab('create')">Create</button>
+  <button class="nav-btn hidden" id="nav-list" onclick="showTab('list')">Records</button>
+  <button class="nav-btn hidden" id="nav-admin" onclick="showTab('admin')">Admin</button>
+</nav>
+
+<script>
+  const SUPABASE_URL = 'https://ygklatjctpippghbnryy.supabase.co';
+  const SUPABASE_ANON_KEY = 'sb_publishable_jSlKyMO4ZUwaW5HZoL6bZA_4B3GRzIX';
+  const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+  let profile = null;
+  let vendors = [];
+  let itemsMap = {};
+  let dynFields = [];
+  let records = [];
+  let currentItem = null;
+  let scanner = null;
+
+  function toast(msg, type = 'info') {
+    const wrap = document.getElementById('toast-wrap');
+    const div = document.createElement('div');
+    div.className = `toast ${type}`;
+    div.textContent = msg;
+    wrap.appendChild(div);
+    setTimeout(() => {
+      div.style.opacity = '0';
+      setTimeout(() => div.remove(), 300);
+    }, 3200);
+  }
+
+  window.addEventListener('DOMContentLoaded', async () => {
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('./sw.js').catch(() => {});
+    }
+    document.getElementById('f-entry').valueAsDate = new Date();
+    await loadMasterFromSupabase();
+    await checkSession();
+
+    const idParam = new URLSearchParams(window.location.search).get('id');
+    if (idParam) {
+      document.getElementById('search-id-input').value = idParam;
+      await loadStickerById(idParam);
+    }
+  });
+
+  async function loadMasterFromSupabase() {
+    const [{ data: vData }, { data: iData }, { data: fData }] = await Promise.all([
+      sb.from('vendors_master').select('*').order('vendor_name'),
+      sb.from('items_master').select('*').order('item_name'),
+      sb.from('custom_field_defs').select('*').order('sort_order')
+    ]);
+
+    vendors = (vData || []).map((x) => x.vendor_name);
+    itemsMap = {};
+    (iData || []).forEach((x) => {
+      itemsMap[x.item_name] = x.sizes_list
+        ? x.sizes_list.split(',').map((s) => s.trim()).filter(Boolean)
+        : [];
+    });
+    dynFields = fData || [];
+
+    const vSel = document.getElementById('f-vendor');
+    vSel.innerHTML =
+      '<option value="">-- Select Vendor --</option>' +
+      vendors.map((v) => `<option value="${v}">${v}</option>`).join('') +
+      '<option value="__CUSTOM__">+ Other / Custom</option>';
+
+    const iSel = document.getElementById('f-item');
+    iSel.innerHTML =
+      '<option value="">-- Select Material / Item --</option>' +
+      Object.keys(itemsMap).map((k) => `<option value="${k}">${k}</option>`).join('') +
+      '<option value="__CUSTOM__">+ Other / Custom</option>';
+
+    onItemChange();
+
+    document.getElementById('dyn-fields').innerHTML = dynFields
+      .map((f) => `
+        <div class="form-group">
+          <label>${f.field_label}</label>
+          <input type="text" id="dyn-${f.field_key}" placeholder="Enter ${f.field_label}" />
+        </div>
+      `)
+      .join('');
+  }
+
+  function onItemChange() {
+    const itemVal = document.getElementById('f-item').value;
+    const customItemInp = document.getElementById('f-item-custom');
+    const sizeSel = document.getElementById('f-size');
+
+    customItemInp.classList.toggle('hidden', itemVal !== '__CUSTOM__');
+    customItemInp.required = itemVal === '__CUSTOM__';
+
+    const sizes = itemsMap[itemVal] || [];
+    sizeSel.innerHTML =
+      '<option value="">-- Select Size --</option>' +
+      sizes.map((s) => `<option value="${s}">${s}</option>`).join('') +
+      '<option value="__CUSTOM__">+ Other / Custom Size</option>';
+    toggleCustomInput('f-size', 'f-size-custom');
+  }
+
+  function toggleCustomInput(selId, inpId) {
+    const isCustom = document.getElementById(selId).value === '__CUSTOM__';
+    const inp = document.getElementById(inpId);
+    inp.classList.toggle('hidden', !isCustom);
+    inp.required = isCustom;
+  }
+
+  function getFieldVal(selId, inpId) {
+    const v = document.getElementById(selId).value;
+    return v === '__CUSTOM__' ? document.getElementById(inpId).value.trim() : v;
+  }
+
+  async function checkSession() {
+    const { data: { session } } = await sb.auth.getSession();
+    if (!session) {
+      profile = null;
+      applyRoleUI();
+      return;
+    }
+
+    const { data } = await sb.from('profiles').select('*').eq('id', session.user.id).single();
+    if (!data || !data.is_active) {
+      await sb.auth.signOut();
+      profile = null;
+      applyRoleUI();
+      toast('Account disabled or blocked. Contact admin.', 'error');
+      return;
+    }
+    profile = data;
+    applyRoleUI();
+  }
+
+  function applyRoleUI() {
+    const badge = document.getElementById('role-badge');
+    const sub = document.getElementById('user-sub');
+    const authBtn = document.getElementById('auth-btn');
+
+    if (profile) {
+      sub.textContent = `${profile.full_name} • ${profile.email}`;
+      badge.textContent = profile.role.replace('_', ' ').toUpperCase();
+      badge.className = `badge ${profile.role === 'master_admin' ? 'master' : 'admin'}`;
+      authBtn.textContent = 'Logout';
+      authBtn.className = 'btn btn-sm btn-danger';
+      authBtn.onclick = async () => {
+        await sb.auth.signOut();
+        profile = null;
+        applyRoleUI();
+        showTab('scan');
+        toast('Logged out');
+      };
+
+      document.getElementById('nav-create').classList.remove('hidden');
+      document.getElementById('nav-list').classList.remove('hidden');
+      if (currentItem) document.getElementById('edit-btn').classList.remove('hidden');
+
+      if (profile.role === 'master_admin' || profile.role === 'admin') {
+        document.getElementById('nav-admin').classList.remove('hidden');
+        document.getElementById('opt-admin').disabled = profile.role !== 'master_admin';
+        loadUsers();
+      } else {
+        document.getElementById('nav-admin').classList.add('hidden');
+      }
+      loadRecords();
+    } else {
+      sub.textContent = 'Public Scan View';
+      badge.textContent = 'GUEST';
+      badge.className = 'badge';
+      authBtn.textContent = 'Login';
+      authBtn.className = 'btn btn-sm btn-primary';
+      authBtn.onclick = () => showTab('login');
+      ['nav-create', 'nav-list', 'nav-admin', 'edit-btn'].forEach((id) =>
+        document.getElementById(id).classList.add('hidden')
+      );
+    }
+  }
+
+  function showTab(name) {
+    ['scan', 'create', 'list', 'admin', 'login'].forEach((t) => {
+      document.getElementById(`tab-${t}`).classList.add('hidden');
+      const n = document.getElementById(`nav-${t}`);
+      if (n) n.classList.remove('active');
+    });
+    document.getElementById(`tab-${name}`).classList.remove('hidden');
+    const activeNav = document.getElementById(`nav-${name}`);
+    if (activeNav) activeNav.classList.add('active');
+    if (name === 'list' && profile) loadRecords();
+    if (name === 'admin' && profile) loadUsers();
+  }
+
+  async function loginUser(e) {
+    e.preventDefault();
+    const errEl = document.getElementById('l-err');
+    const btn = document.getElementById('l-btn');
+    errEl.classList.add('hidden');
+    btn.disabled = true;
+    btn.textContent = 'Checking...';
+
+    const { error } = await sb.auth.signInWithPassword({
+      email: document.getElementById('l-email').value.trim(),
+      password: document.getElementById('l-pass').value
+    });
+    btn.disabled = false;
+    btn.textContent = 'Login';
+
+    if (error) {
+      errEl.textContent = 'Wrong email or password.';
+      errEl.classList.remove('hidden');
+      toast('Invalid login credentials', 'error');
+      return;
+    }
+    await checkSession();
+    if (profile) {
+      toast(`Logged in as ${profile.full_name}`, 'success');
+      showTab('create');
+    }
+  }
+
+  async function saveSticker(e) {
+    e.preventDefault();
+    if (!profile) return toast('Login required', 'error');
+
+    const editId = document.getElementById('edit-id').value;
+    const isEdit = Boolean(editId);
+    const id = isEdit ? editId : `STK-${Date.now().toString().slice(-7)}`;
+
+    const extra = {};
+    dynFields.forEach((f) => {
+      const val = document.getElementById(`dyn-${f.field_key}`)?.value.trim();
+      if (val) extra[f.field_label] = val;
+    });
+
+    const payload = {
+      id,
+      vendor_name: getFieldVal('f-vendor', 'f-vendor-custom'),
+      material_company: getFieldVal('f-item', 'f-item-custom'),
+      description: document.getElementById('f-desc').value.trim(),
+      size_dim: getFieldVal('f-size', 'f-size-custom'),
+      lot_batch_no: document.getElementById('f-lot').value.trim(),
+      entry_date: document.getElementById('f-entry').value,
+      expiry_date: document.getElementById('f-expiry').value || null,
+      extra_fields: extra,
+      updated_by_name: profile.full_name,
+      updated_by_email: profile.email,
+      updated_at: new Date().toISOString()
+    };
+    if (!isEdit) {
+      payload.created_by_name = profile.full_name;
+      payload.created_by_email = profile.email;
+    }
+
+    const { error } = isEdit
+      ? await sb.from('stickers').update(payload).eq('id', id)
+      : await sb.from('stickers').insert(payload);
+
+    if (error) return toast(error.message, 'error');
+
+    currentItem = payload;
+    showPreview(payload);
+    toast(
+      isEdit ? 'Updated! Old stickers will show updated info.' : 'Saved! QR & Barcode ready to print.',
+      'success'
+    );
+    loadRecords();
+  }
+
+  function showPreview(item) {
+    document.getElementById('print-card').classList.remove('hidden');
+    document.getElementById('prev-title').textContent = `${item.id} | ${item.material_company} (${item.size_dim})`;
+    const url = `${window.location.href.split('?')[0]}?id=${encodeURIComponent(item.id)}`;
+
+    const qrBox = document.getElementById('prev-qr');
+    qrBox.innerHTML = '';
+    new QRCode(qrBox, { text: url, width: 125, height: 125, correctLevel: QRCode.CorrectLevel.H });
+
+    JsBarcode('#prev-bar', item.id, {
+      format: 'CODE128',
+      width: 1.8,
+      height: 38,
+      displayValue: true,
+      fontSize: 11
+    });
+  }
+
+  function printSheet() {
+    if (!currentItem) return;
+    const qty = parseInt(document.getElementById('p-qty').value, 10) || 1;
+    const type = document.getElementById('p-type').value;
+    const sheet = document.getElementById('print-sheet');
+    sheet.innerHTML = '';
+    const url = `${window.location.href.split('?')[0]}?id=${encodeURIComponent(currentItem.id)}`;
+
+    for (let i = 0; i < qty; i++) {
+      const cell = document.createElement('div');
+      cell.className = 'print-cell';
+      cell.innerHTML = `<div class="print-title">${currentItem.material_company} - ${currentItem.size_dim}</div>`;
+
+      if (type === 'both' || type === 'qr') {
+        const qd = document.createElement('div');
+        qd.className = 'print-qr';
+        new QRCode(qd, { text: url, width: 160, height: 160, correctLevel: QRCode.CorrectLevel.H });
+        cell.appendChild(qd);
+      }
+      if (type === 'both' || type === 'barcode') {
+        const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+        const bd = document.createElement('div');
+        bd.className = 'print-barcode';
+        bd.appendChild(svg);
+        cell.appendChild(bd);
+        JsBarcode(svg, currentItem.id, {
+          format: 'CODE128',
+          width: 2,
+          height: 38,
+          displayValue: true,
+          fontSize: 11,
+          margin: 2
+        });
+      }
+
+      const meta = document.createElement('div');
+      meta.className = 'print-meta';
+      meta.textContent = `Batch: ${currentItem.lot_batch_no}`;
+      cell.appendChild(meta);
+      sheet.appendChild(cell);
+    }
+    setTimeout(() => window.print(), 250);
+  }
+
+  async function loadStickerById(id) {
+    if (!id) return toast('Enter or scan an ID', 'error');
+    const { data, error } = await sb.from('stickers').select('*').eq('id', id).single();
+    if (error || !data) return toast('No record found for ' + id, 'error');
+
+    currentItem = data;
+    document.getElementById('scanned-card').classList.remove('hidden');
+    document.getElementById('view-id').textContent = data.id;
+    if (profile) document.getElementById('edit-btn').classList.remove('hidden');
+
+    let html = `
+      <div class="detail-row"><span>Vendor / Company</span><span>${data.vendor_name}</span></div>
+      <div class="detail-row"><span>Material / Item</span><span>${data.material_company}</span></div>
+      <div class="detail-row"><span>Description</span><span>${data.description}</span></div>
+      <div class="detail-row"><span>Size</span><span>${data.size_dim}</span></div>
+      <div class="detail-row"><span>Lot / Batch No</span><span>${data.lot_batch_no}</span></div>
+      <div class="detail-row"><span>Entry Date</span><span>${data.entry_date}</span></div>
+      <div class="detail-row"><span>Expiry Date</span><span>${data.expiry_date || 'N/A'}</span></div>
+    `;
+    if (data.extra_fields) {
+      for (const [k, v] of Object.entries(data.extra_fields)) {
+        html += `<div class="detail-row"><span>${k}</span><span>${v}</span></div>`;
+      }
+    }
+    document.getElementById('view-rows').innerHTML = html;
+    document.getElementById('view-audit').innerHTML = `
+      <b>Created By:</b> ${data.created_by_name} (${new Date(data.created_at).toLocaleDateString()})<br/>
+      <b>Last Edited By:</b> ${data.updated_by_name || data.created_by_name} (${new Date(data.updated_at).toLocaleString()})
+    `;
+  }
+
+  function toggleScanner() {
+    const el = document.getElementById('reader');
+    if (!el.classList.contains('hidden')) {
+      if (scanner) scanner.stop().catch(() => {});
+      el.classList.add('hidden');
+      return;
+    }
+    el.classList.remove('hidden');
+    scanner = new Html5Qrcode('reader');
+    scanner
+      .start(
+        { facingMode: 'environment' },
+        { fps: 15, qrbox: { width: 250, height: 180 } },
+        (decoded) => {
+          scanner.stop().catch(() => {});
+          el.classList.add('hidden');
+          const id = decoded.includes('?id=') ? new URL(decoded).searchParams.get('id') : decoded;
+          document.getElementById('search-id-input').value = id;
+          loadStickerById(id);
+        }
+      )
+      .catch(() => toast('Camera access denied', 'error'));
+  }
+
+  function openEditMode() {
+    if (!currentItem || !profile) return;
+    showTab('create');
+    document.getElementById('form-title').textContent = `Edit Sticker (${currentItem.id})`;
+    document.getElementById('edit-id').value = currentItem.id;
+    document.getElementById('f-vendor').value = vendors.includes(currentItem.vendor_name)
+      ? currentItem.vendor_name
+      : '__CUSTOM__';
+    if (document.getElementById('f-vendor').value === '__CUSTOM__') {
+      document.getElementById('f-vendor-custom').classList.remove('hidden');
+      document.getElementById('f-vendor-custom').value = currentItem.vendor_name;
+    }
+
+    document.getElementById('f-item').value = itemsMap[currentItem.material_company]
+      ? currentItem.material_company
+      : '__CUSTOM__';
+    if (document.getElementById('f-item').value === '__CUSTOM__') {
+      document.getElementById('f-item-custom').classList.remove('hidden');
+      document.getElementById('f-item-custom').value = currentItem.material_company;
+    }
+    onItemChange();
+
+    const availSizes = itemsMap[currentItem.material_company] || [];
+    document.getElementById('f-size').value = availSizes.includes(currentItem.size_dim)
+      ? currentItem.size_dim
+      : '__CUSTOM__';
+    if (document.getElementById('f-size').value === '__CUSTOM__') {
+      document.getElementById('f-size-custom').classList.remove('hidden');
+      document.getElementById('f-size-custom').value = currentItem.size_dim;
+    }
+
+    document.getElementById('f-desc').value = currentItem.description;
+    document.getElementById('f-lot').value = currentItem.lot_batch_no;
+    document.getElementById('f-entry').value = currentItem.entry_date;
+    document.getElementById('f-expiry').value = currentItem.expiry_date || '';
+    document.getElementById('save-sticker-btn').textContent = 'Save Updated Details';
+    document.getElementById('cancel-edit-btn').classList.remove('hidden');
+
+    dynFields.forEach((f) => {
+      const inp = document.getElementById(`dyn-${f.field_key}`);
+      if (inp) inp.value = currentItem.extra_fields?.[f.field_label] || '';
+    });
+    showPreview(currentItem);
+  }
+
+  function resetForm() {
+    document.getElementById('sticker-form').reset();
+    document.getElementById('edit-id').value = '';
+    document.getElementById('form-title').textContent = 'Create New Sticker';
+    document.getElementById('save-sticker-btn').textContent = 'Generate QR & Barcode';
+    document.getElementById('cancel-edit-btn').classList.add('hidden');
+    document.getElementById('f-entry').valueAsDate = new Date();
+    onItemChange();
+  }
+
+  async function loadRecords() {
+    const { data } = await sb
+      .from('stickers')
+      .select('*')
+      .order('updated_at', { ascending: false })
+      .limit(150);
+    records = data || [];
+    renderList();
+  }
+
+  function renderList() {
+    const q = document.getElementById('list-search').value.toLowerCase();
+    const list = records.filter(
+      (r) =>
+        r.id.toLowerCase().includes(q) ||
+        r.vendor_name.toLowerCase().includes(q) ||
+        r.material_company.toLowerCase().includes(q) ||
+        r.lot_batch_no.toLowerCase().includes(q)
+    );
+    document.getElementById('list-container').innerHTML =
+      list
+        .map(
+          (r) => `
+      <div class="item-card">
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <b>${r.id} • ${r.material_company}</b>
+          <button class="btn btn-sm btn-outline" onclick='editRow(${JSON.stringify(r).replace(/'/g, "&#39;")})'>Edit / Print</button>
+        </div>
+        <div style="font-size:13px; margin:4px 0;">Vendor: ${r.vendor_name} | Size: ${r.size_dim} | Batch: <b>${r.lot_batch_no}</b></div>
+        <div style="font-size:11px; color:var(--muted);">Created: ${r.created_by_name} • Last Edit: <b>${r.updated_by_name || r.created_by_name}</b></div>
+      </div>
+    `
+        )
+        .join('') || '<p>No records found.</p>';
+  }
+
+  function editRow(r) {
+    currentItem = r;
+    openEditMode();
+  }
+
+  async function createUser(e) {
+    e.preventDefault();
+    const name = document.getElementById('u-name').value.trim();
+    const role = document.getElementById('u-role').value;
+    const email = document.getElementById('u-email').value.trim();
+    const password = document.getElementById('u-pass').value;
+
+    if (role === 'admin' && profile.role !== 'master_admin') {
+      return toast('Only Master Admin can create Admin accounts', 'error');
+    }
+
+    const tempClient = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+      auth: { persistSession: false, autoRefreshToken: false }
+    });
+    const { data, error } = await tempClient.auth.signUp({ email, password });
+    if (error) return toast(error.message, 'error');
+
+    if (data.user) {
+      const { error: pErr } = await sb.from('profiles').insert({
+        id: data.user.id,
+        email,
+        full_name: name,
+        role,
+        is_active: true,
+        created_by: profile.full_name
+      });
+      if (pErr) return toast(pErr.message, 'error');
+      toast(`Account created for ${name}`, 'success');
+      e.target.reset();
+      loadUsers();
+    }
+  }
+
+  async function loadUsers() {
+    const { data } = await sb.from('profiles').select('*').order('created_at');
+    document.getElementById('users-container').innerHTML = (data || [])
+      .map(
+        (u) => `
+      <div class="detail-row">
+        <span>${u.full_name} (${u.email}) — <b>${u.is_active ? 'ACTIVE' : 'BLOCKED'}</b></span>
+        <span class="badge ${u.role === 'master_admin' ? 'master' : ''}">${u.role.toUpperCase()}</span>
+      </div>
+    `
+      )
+      .join('');
+  }
+</script>
+</body>
+</html>
