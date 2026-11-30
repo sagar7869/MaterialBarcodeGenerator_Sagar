@@ -511,39 +511,45 @@
         left: 0;
         top: 0;
         width: 210mm;
-        grid-template-columns: repeat(4, 1fr);
-        gap: 3mm;
-        padding: 6mm;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 5mm;
+        padding: 7mm;
       }
       .print-cell {
-        border: 0.4pt dashed #94a3b8;
-        padding: 2.5mm;
+        border: 0.6pt dashed #64748b;
+        border-radius: 3mm;
+        padding: 3.5mm 2.5mm;
         text-align: center;
         page-break-inside: avoid;
         display: flex;
         flex-direction: column;
         align-items: center;
+        justify-content: center;
+        background: #fff;
       }
       .print-serial {
-        font-size: 7.6pt;
+        font-size: 9.5pt;
         font-weight: 800;
-        letter-spacing: 0.2px;
-        margin-bottom: 1.5mm;
+        letter-spacing: 0.4px;
+        margin-bottom: 2.5mm;
         color: #000;
       }
-      .print-meta {
-        font-size: 6.4pt;
-        margin-top: 1mm;
-        line-height: 1.25;
-        color: #000;
+      .print-qr {
+        padding: 1.5mm;
+        background: #fff;
+        line-height: 0;
       }
       .print-qr img, .print-qr canvas {
-        width: 22mm !important;
-        height: 22mm !important;
+        width: 34mm !important;
+        height: 34mm !important;
+        image-rendering: pixelated;
+      }
+      .print-barcode {
+        margin-top: 2mm;
       }
       .print-barcode svg {
-        width: 42mm !important;
-        height: 11mm !important;
+        width: 54mm !important;
+        height: 14mm !important;
       }
     }
   </style>
@@ -607,7 +613,10 @@
     <div id="qr-reader-box" class="hidden">
       <div id="qr-reader"></div>
       <div style="margin-top:8px; display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
-        <input type="file" accept="image/*" style="width:auto; background:#fff; padding:4px; font-size:12px;" onchange="scanImageFile(this)" />
+        <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
+          <button type="button" id="torch-btn" class="btn btn-sm btn-outline" onclick="toggleFlashlight()">Flash: OFF</button>
+          <input type="file" accept="image/*" style="width:auto; background:#fff; padding:4px; font-size:12px;" onchange="scanImageFile(this)" />
+        </div>
         <button type="button" class="btn btn-sm btn-danger" onclick="stopScanner()">Close Scanner</button>
       </div>
     </div>
@@ -622,7 +631,7 @@
       </div>
       <form id="reset-pass-form" onsubmit="completePasswordReset(event)">
         <div class="form-group">
-          <label>New Password (min 6 chars) *</label>
+          <label>New Password (min 6 chars)</label>
           <div class="pass-wrap">
             <input type="password" id="rp-new-pass" required minlength="6" placeholder="Enter new password" />
             <button type="button" class="eye-btn" onclick="togglePassEye('rp-new-pass', this)" aria-label="Show password">
@@ -631,7 +640,7 @@
           </div>
         </div>
         <div class="form-group">
-          <label>Confirm New Password *</label>
+          <label>Confirm New Password</label>
           <div class="pass-wrap">
             <input type="password" id="rp-confirm-pass" required minlength="6" placeholder="Re-enter new password" />
             <button type="button" class="eye-btn" onclick="togglePassEye('rp-confirm-pass', this)" aria-label="Show password">
@@ -860,11 +869,11 @@
       <form id="user-manage-form" onsubmit="createUser(event)">
         <div class="grid-2">
           <div class="form-group">
-            <label>Full Name *</label>
+            <label>Full Name</label>
             <input type="text" id="u-name" required />
           </div>
           <div class="form-group">
-            <label>Role *</label>
+            <label>Role</label>
             <select id="u-role">
               <option value="user">Sub-User</option>
               <option value="admin" id="opt-admin">Admin</option>
@@ -873,11 +882,11 @@
         </div>
         <div class="grid-2">
           <div class="form-group">
-            <label>Email *</label>
+            <label>Email</label>
             <input type="email" id="u-email" required />
           </div>
           <div class="form-group">
-            <label>Password (min 6 chars) *</label>
+            <label>Password (min 6 chars)</label>
             <div class="pass-wrap">
               <input type="password" id="u-pass" required minlength="6" />
               <button type="button" class="eye-btn" onclick="togglePassEye('u-pass', this)" aria-label="Show password">
@@ -989,6 +998,7 @@
   let pendingEditRecord = null;
   let html5QrScanner = null;
   let masterRealtimeChannel = null;
+  let torchOn = false;
 
   function isMasterAdminUser(u) {
     return (
@@ -1281,15 +1291,25 @@
       return;
     }
     box.classList.remove('hidden');
+    torchOn = false;
+    updateTorchButtonUI();
+
     if (typeof Html5Qrcode === 'undefined') {
       toast('Scanner library load nahi hui—photo upload ya serial likhein', 'error');
       return;
     }
     try {
-      html5QrScanner = new Html5Qrcode('qr-reader');
+      html5QrScanner = new Html5Qrcode('qr-reader', {
+        experimentalFeatures: { useBarCodeDetectorIfSupported: true },
+        verbose: false
+      });
       await html5QrScanner.start(
         { facingMode: 'environment' },
-        { fps: 10, qrbox: { width: 220, height: 140 } },
+        {
+          fps: 15,
+          qrbox: { width: 240, height: 240 },
+          aspectRatio: 1.0
+        },
         async (decodedText) => {
           const serial = extractSerialId(decodedText);
           document.getElementById('serial-lookup-input').value = serial;
@@ -1303,7 +1323,43 @@
     }
   }
 
+  function updateTorchButtonUI() {
+    const btn = document.getElementById('torch-btn');
+    if (!btn) return;
+    btn.textContent = torchOn ? 'Flash: ON' : 'Flash: OFF';
+    btn.className = torchOn ? 'btn btn-sm btn-success' : 'btn btn-sm btn-outline';
+  }
+
+  async function toggleFlashlight() {
+    if (!html5QrScanner) {
+      toast('Pehle scanner start karein', 'error');
+      return;
+    }
+    const nextState = !torchOn;
+    try {
+      if (typeof html5QrScanner.applyVideoConstraints === 'function') {
+        await html5QrScanner.applyVideoConstraints({
+          advanced: [{ torch: nextState }]
+        });
+      } else {
+        const videoEl = document.querySelector('#qr-reader video');
+        const track = videoEl && videoEl.srcObject && videoEl.srcObject.getVideoTracks()[0];
+        if (!track || !track.applyConstraints) {
+          throw new Error('Torch not supported');
+        }
+        await track.applyConstraints({ advanced: [{ torch: nextState }] });
+      }
+      torchOn = nextState;
+      updateTorchButtonUI();
+      toast(torchOn ? 'Flashlight ON' : 'Flashlight OFF', 'info');
+    } catch (e) {
+      toast('Is device/browser mein camera torch support nahi hai', 'error');
+    }
+  }
+
   async function stopScanner() {
+    torchOn = false;
+    updateTorchButtonUI();
     const box = document.getElementById('qr-reader-box');
     box.classList.add('hidden');
     if (html5QrScanner) {
@@ -1823,23 +1879,13 @@
     const lines = [`Serial: ${item.id}`];
 
     if (item.vendor_name) lines.push(`Vendor: ${item.vendor_name}`);
-    if (wh) lines.push(`Warehouse: ${wh}`);
-    if (invPo) lines.push(`Invoice/PO: ${invPo}`);
-    if (item.material_company) lines.push(`Material: ${item.material_company}`);
-    if (item.size_dim) lines.push(`Size / Dimension: ${item.size_dim}`);
-    if (bags !== '') lines.push(`Bags in Lot: ${bags}`);
-    if (boxQty) lines.push(`Qty in Box/Packet: ${boxQty}`);
+    if (wh) lines.push(`WH: ${wh}`);
+    if (invPo) lines.push(`Inv/PO: ${invPo}`);
+    if (item.material_company) lines.push(`Mat: ${item.material_company}`);
+    if (item.size_dim) lines.push(`Size: ${item.size_dim}`);
+    if (bags !== '') lines.push(`Bags: ${bags}`);
+    if (boxQty) lines.push(`BoxQty: ${boxQty}`);
     if (item.lot_batch_no) lines.push(`Batch: ${item.lot_batch_no}`);
-    if (item.entry_date) lines.push(`Entry Date: ${item.entry_date}`);
-    if (item.expiry_date) lines.push(`Expiry: ${item.expiry_date}`);
-    if (item.description) lines.push(`Desc: ${item.description}`);
-
-    if (item.extra_fields) {
-      for (const [k, v] of Object.entries(item.extra_fields)) {
-        if (['warehouse_name', 'bags_in_lot', 'box_packet_qty', 'invoice_po_no'].includes(k) || !v) continue;
-        lines.push(`${k}: ${v}`);
-      }
-    }
     return lines.join('\n');
   }
 
@@ -1849,6 +1895,7 @@
 
     const parts = [];
     if (item.material_company) parts.push(`Material: ${item.material_company}`);
+    if (item.size_dim) parts.push(`Size / Dimension: ${item.size_dim}`);
     if (item.vendor_name) parts.push(`Vendor: ${item.vendor_name}`);
     const wh = getWarehouseFromItem(item);
     if (wh) parts.push(`WH: ${wh}`);
@@ -1884,9 +1931,9 @@
       qrBox.innerHTML = '';
       new QRCode(qrBox, {
         text: buildQrPlainText(currentItem),
-        width: 140,
-        height: 140,
-        correctLevel: QRCode.CorrectLevel.M
+        width: 180,
+        height: 180,
+        correctLevel: QRCode.CorrectLevel.H
       });
     }
 
@@ -1895,16 +1942,16 @@
       svg.innerHTML = '';
       JsBarcode(svg, currentItem.id, {
         format: 'CODE128',
-        width: 1.8,
-        height: 44,
+        width: 2.2,
+        height: 48,
         displayValue: true,
-        fontSize: 11,
-        margin: 2
+        fontSize: 12,
+        margin: 4
       });
     }
   }
 
-function printSheet() {
+  function printSheet() {
     if (!currentItem) return;
     const qty = parseInt(document.getElementById('p-qty').value, 10) || 1;
     const type = document.getElementById('p-type').value;
@@ -1917,7 +1964,6 @@ function printSheet() {
       const cell = document.createElement('div');
       cell.className = 'print-cell';
 
-      // Sirf Serial Number upar dikhega, neeche koi extra text nahi
       cell.innerHTML = `<div class="print-serial">${escapeHtml(currentItem.id)}</div>`;
 
       if (type === 'both' || type === 'qr') {
@@ -1925,9 +1971,9 @@ function printSheet() {
         qd.className = 'print-qr';
         new QRCode(qd, {
           text: qrText,
-          width: 160,
-          height: 160,
-          correctLevel: QRCode.CorrectLevel.M
+          width: 240,
+          height: 240,
+          correctLevel: QRCode.CorrectLevel.H
         });
         cell.appendChild(qd);
       }
@@ -1940,16 +1986,16 @@ function printSheet() {
         cell.appendChild(bd);
         JsBarcode(svg, currentItem.id, {
           format: 'CODE128',
-          width: 2,
-          height: 38,
+          width: 2.4,
+          height: 48,
           displayValue: false,
-          margin: 2
+          margin: 4
         });
       }
 
       sheet.appendChild(cell);
     }
-    setTimeout(() => window.print(), 250);
+    setTimeout(() => window.print(), 300);
   }
 
   function openEditMode(rec) {
