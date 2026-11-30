@@ -58,6 +58,33 @@
       font-weight: 600;
     }
 
+    /* Password wrapper with eye toggle */
+    .pass-wrap {
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+    .pass-wrap input {
+      padding-right: 42px;
+    }
+    .eye-btn {
+      position: absolute;
+      right: 8px;
+      background: transparent;
+      border: none;
+      color: #64748b;
+      cursor: pointer;
+      padding: 4px 6px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 6px;
+    }
+    .eye-btn:hover {
+      color: #0f172a;
+      background: #f1f5f9;
+    }
+
     #toast-wrap {
       position: fixed;
       top: 14px;
@@ -536,6 +563,7 @@
     </div>
   </div>
 
+  <!-- Password Recovery Reset Card -->
   <section id="tab-reset-pass" class="hidden">
     <div class="card" style="max-width:440px; margin:20px auto;">
       <div class="card-header-row">
@@ -545,17 +573,28 @@
       <form id="reset-pass-form" onsubmit="completePasswordReset(event)">
         <div class="form-group">
           <label>New Password (min 6 chars) *</label>
-          <input type="password" id="rp-new-pass" required minlength="6" placeholder="Enter new password" />
+          <div class="pass-wrap">
+            <input type="password" id="rp-new-pass" required minlength="6" placeholder="Enter new password" />
+            <button type="button" class="eye-btn" onclick="togglePassEye('rp-new-pass', this)" aria-label="Show password">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+            </button>
+          </div>
         </div>
         <div class="form-group">
           <label>Confirm New Password *</label>
-          <input type="password" id="rp-confirm-pass" required minlength="6" placeholder="Re-enter new password" />
+          <div class="pass-wrap">
+            <input type="password" id="rp-confirm-pass" required minlength="6" placeholder="Re-enter new password" />
+            <button type="button" class="eye-btn" onclick="togglePassEye('rp-confirm-pass', this)" aria-label="Show password">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+            </button>
+          </div>
         </div>
         <button type="submit" class="btn btn-primary" id="rp-btn">Update Password</button>
       </form>
     </div>
   </section>
 
+  <!-- Record View -->
   <section id="tab-view" class="hidden">
     <div class="card">
       <div class="card-header-row">
@@ -571,6 +610,7 @@
     </div>
   </section>
 
+  <!-- Create / Edit Sticker -->
   <section id="tab-create" class="hidden">
     <form id="sticker-form" onsubmit="saveSticker(event)">
       <input type="hidden" id="edit-id" />
@@ -736,6 +776,7 @@
     </div>
   </section>
 
+  <!-- Records -->
   <section id="tab-list" class="hidden">
     <div class="card">
       <div class="card-header-row">
@@ -746,6 +787,7 @@
     </div>
   </section>
 
+  <!-- Admin -->
   <section id="tab-admin" class="hidden">
     <div class="card">
       <div class="card-header-row">
@@ -773,7 +815,12 @@
           </div>
           <div class="form-group">
             <label>Password (min 6 chars) *</label>
-            <input type="password" id="u-pass" required minlength="6" />
+            <div class="pass-wrap">
+              <input type="password" id="u-pass" required minlength="6" />
+              <button type="button" class="eye-btn" onclick="togglePassEye('u-pass', this)" aria-label="Show password">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+              </button>
+            </div>
           </div>
         </div>
         <button type="submit" class="btn btn-primary" id="create-user-btn">Create Account & Sync Sheet</button>
@@ -818,6 +865,7 @@
     </div>
   </section>
 
+  <!-- Login -->
   <section id="tab-login">
     <div class="card" style="max-width:420px; margin:20px auto;">
       <div class="card-header-row">
@@ -830,7 +878,12 @@
         </div>
         <div class="form-group">
           <label>Password</label>
-          <input type="password" id="l-pass" required autocomplete="current-password" />
+          <div class="pass-wrap">
+            <input type="password" id="l-pass" required autocomplete="current-password" />
+            <button type="button" class="eye-btn" onclick="togglePassEye('l-pass', this)" aria-label="Show password">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+            </button>
+          </div>
         </div>
         <div id="l-err" class="hidden" style="color:var(--danger); font-size:13px; font-weight:600; margin-bottom:10px;"></div>
         <button type="submit" class="btn btn-primary" id="l-btn">Login</button>
@@ -845,8 +898,12 @@
 <script>
   const SUPABASE_URL = 'https://ygklatjctpippghbnryy.supabase.co';
   const SUPABASE_ANON_KEY = 'sb_publishable_jSlKyMO4ZUwaW5HZoL6bZA_4B3GRzIX';
-  const LIVE_APP_URL = 'https://sagar7869.github.io/MMS-CHECK-APP/';
   const APPS_SCRIPT_WEBAPP_URL = 'https://script.google.com/macros/s/AKfycbys27GiaUdgHu-34BvYRi_ZctT9nYzbGNjOd-UGagirqJlONENhzWb2immiGNd6987a/exec';
+
+  // Dynamically resolves exact current GitHub Pages URL of THIS app (never points to another repo)
+  function getCurrentAppUrl() {
+    return `${window.location.origin}${window.location.pathname}`;
+  }
 
   const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
@@ -860,6 +917,16 @@
   let currentItem = null;
   let pendingEditRecord = null;
   let html5QrScanner = null;
+
+  function togglePassEye(inputId, btnEl) {
+    const inp = document.getElementById(inputId);
+    if (!inp) return;
+    const isHidden = inp.type === 'password';
+    inp.type = isHidden ? 'text' : 'password';
+    btnEl.innerHTML = isHidden
+      ? '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>'
+      : '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>';
+  }
 
   function toast(msg, type = 'info') {
     const wrap = document.getElementById('toast-wrap');
@@ -1010,15 +1077,27 @@
     btn.disabled = true;
     btn.textContent = 'Updating...';
 
-    const { error } = await sb.auth.updateUser({ password: p1 });
+    const { data: userData, error } = await sb.auth.updateUser({ password: p1 });
     btn.disabled = false;
     btn.textContent = 'Update Password';
 
     if (error) return toast('Password update failed: ' + error.message, 'error');
 
+    if (userData && userData.user && userData.user.email) {
+      await syncUserToGoogleSheet({
+        action: 'upsert_user',
+        email: userData.user.email,
+        password: p1,
+        full_name: profile?.full_name || userData.user.email,
+        role: profile?.role || 'user',
+        is_active: true,
+        created_by: 'Password Reset'
+      });
+    }
+
     toast('Password successfully updated! Logging in...', 'success');
     try {
-      window.history.replaceState({}, '', `${window.location.origin}${window.location.pathname}`);
+      window.history.replaceState({}, '', getCurrentAppUrl());
     } catch (err) {}
     await checkSession();
   }
@@ -1811,12 +1890,13 @@
         action: 'upsert_user',
         full_name: name,
         email,
+        password,
         role,
         is_active: true,
         created_by: profile.full_name
       });
 
-      toast(`Account created for ${name}`, 'success');
+      toast(`Account created for ${name} & synced to Sheet`, 'success');
       document.getElementById('user-manage-form').reset();
       loadUsers();
     }
@@ -1949,6 +2029,7 @@
 
   async function sendPasswordReset(email) {
     if (!email) return;
+    const redirectUrl = getCurrentAppUrl();
     const ok = await showConfirm(
       'Send Password Reset Link',
       `${email} par password reset link bhejna hai?`,
@@ -1956,7 +2037,7 @@
     );
     if (!ok) return;
 
-    const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: LIVE_APP_URL });
+    const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: redirectUrl });
     if (error) return toast('Password reset error: ' + error.message, 'error');
     toast(`Password reset link sent to ${email}`, 'success');
   }
