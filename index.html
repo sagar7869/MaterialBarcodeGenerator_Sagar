@@ -199,14 +199,16 @@
       position: sticky;
       top: 0;
       z-index: 100;
+      box-shadow: 0 2px 10px rgba(15, 23, 42, 0.16);
     }
     header h1 {
       margin: 0;
       font-size: 16px;
+      letter-spacing: 0.2px;
     }
     .badge {
       font-size: 11px;
-      padding: 3px 8px;
+      padding: 3px 9px;
       border-radius: 99px;
       background: #334155;
       color: #f8fafc;
@@ -240,6 +242,7 @@
       padding: 7px 14px;
       border-radius: 8px;
       white-space: nowrap;
+      transition: all 0.15s ease;
     }
     .nav-btn.active {
       background: var(--primary);
@@ -256,7 +259,7 @@
       background: var(--card);
       border-radius: 14px;
       padding: 16px;
-      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.06);
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.05);
       margin-bottom: 14px;
       border: 1px solid #e2e8f0;
     }
@@ -280,7 +283,7 @@
       font-weight: 700;
       color: var(--primary);
       background: #eff6ff;
-      padding: 3px 8px;
+      padding: 3px 9px;
       border-radius: 999px;
     }
 
@@ -329,7 +332,7 @@
       background: #fff;
       color: var(--text);
       outline: none;
-      transition: background 0.2s, border-color 0.2s;
+      transition: background 0.2s, border-color 0.2s, box-shadow 0.2s;
     }
     textarea {
       resize: vertical;
@@ -337,7 +340,7 @@
     }
     input:focus, select:focus, textarea:focus {
       border-color: var(--primary);
-      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
+      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
     }
 
     .find-bar {
@@ -346,7 +349,7 @@
       border-radius: 12px;
       padding: 10px 12px;
       margin-bottom: 14px;
-      box-shadow: 0 1px 4px rgba(15, 23, 42, 0.05);
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.05);
     }
     .find-bar-row {
       display: flex;
@@ -380,6 +383,10 @@
       align-items: center;
       justify-content: center;
       gap: 6px;
+      transition: background 0.15s ease, transform 0.08s ease;
+    }
+    .btn:active {
+      transform: scale(0.99);
     }
     .btn-primary {
       background: var(--primary);
@@ -393,6 +400,9 @@
       background: #fff;
       border: 1px solid var(--border);
       color: var(--text);
+    }
+    .btn-outline:hover {
+      background: #f8fafc;
     }
     .btn-success {
       background: var(--success);
@@ -480,19 +490,22 @@
       background: #fff;
       border: 1px solid #cbd5e1;
       border-radius: 8px;
-      padding: 8px 10px;
+      padding: 9px 11px;
       text-align: left;
       font-size: 11.5px;
       color: #334155;
       white-space: pre-line;
+      line-height: 1.45;
     }
     .app-footer {
       text-align: center;
       font-size: 12px;
-      color: var(--muted);
+      color: #475569;
       font-weight: 600;
-      margin-top: 24px;
-      padding: 10px 12px;
+      letter-spacing: 0.25px;
+      margin-top: 26px;
+      padding: 12px 14px;
+      border-top: 1px solid #e2e8f0;
     }
     .hidden {
       display: none !important;
@@ -993,7 +1006,7 @@
     </div>
   </section>
 
-  <footer class="app-footer">deploye by Sagar Herole @2026</footer>
+  <footer class="app-footer">Developed By Sagar Herole @2026</footer>
 
 </div>
 
@@ -1248,6 +1261,23 @@
         }
       });
     }
+
+    // Ensure camera stops immediately when app is minimized, hidden, or closed
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) {
+        stopScanner();
+      }
+    });
+    window.addEventListener('pagehide', () => {
+      stopScanner();
+    });
+    window.addEventListener('blur', () => {
+      const box = document.getElementById('qr-reader-box');
+      if (box && !box.classList.contains('hidden')) {
+        stopScanner();
+      }
+    });
+
     const entryEl = document.getElementById('f-entry');
     if (entryEl) entryEl.valueAsDate = new Date();
 
@@ -1452,10 +1482,24 @@
     updateTorchButtonUI();
     updateZoomLabel();
     const box = document.getElementById('qr-reader-box');
-    box.classList.add('hidden');
+    if (box) box.classList.add('hidden');
+
+    // Explicitly stop any active media tracks on video element as safety fallback
+    const videoEl = document.querySelector('#qr-reader video');
+    if (videoEl && videoEl.srcObject && typeof videoEl.srcObject.getTracks === 'function') {
+      videoEl.srcObject.getTracks().forEach((track) => {
+        try {
+          track.stop();
+        } catch (e) {}
+      });
+      videoEl.srcObject = null;
+    }
+
     if (html5QrScanner) {
       try {
         await html5QrScanner.stop();
+      } catch (e) {}
+      try {
         html5QrScanner.clear();
       } catch (e) {}
       html5QrScanner = null;
@@ -1508,7 +1552,7 @@
 
     const wh = getWarehouseFromItem(data);
     const bags = getBagsFromItem(data);
-    const boxQty = getBoxQtyFromItem(data);
+    const singleBoxQty = getBoxQtyFromItem(data);
     const invPo = getInvoicePoFromItem(data);
 
     let html = `
@@ -1520,7 +1564,7 @@
       <div class="detail-row"><span>Material / Item</span><span>${escapeHtml(data.material_company || 'N/A')}</span></div>
       <div class="detail-row"><span>Size / Dimension</span><span>${escapeHtml(data.size_dim || 'N/A')}</span></div>
       <div class="detail-row"><span>Bags in Lot</span><span>${escapeHtml(String(bags || 'N/A'))}</span></div>
-      <div class="detail-row"><span>Quantity in Single Box/Packet</span><span>${escapeHtml(String(boxQty || 'N/A'))}</span></div>
+      <div class="detail-row"><span>Quantity in Single Box/Packet</span><span>${escapeHtml(String(singleBoxQty || 'N/A'))}</span></div>
       <div class="detail-row"><span>Lot / Batch No</span><span>${escapeHtml(data.lot_batch_no || 'N/A')}</span></div>
       <div class="detail-row"><span>Expiry Date</span><span>${escapeHtml(data.expiry_date || 'N/A')}</span></div>
       <div class="detail-row"><span>Description</span><span>${escapeHtml(data.description || 'N/A')}</span></div>
@@ -1965,7 +2009,7 @@
   function buildQrPlainText(item) {
     const wh = getWarehouseFromItem(item);
     const bags = getBagsFromItem(item);
-    const boxQty = getBoxQtyFromItem(item);
+    const singleBoxQty = getBoxQtyFromItem(item);
     const invPo = getInvoicePoFromItem(item);
     const lines = [`Serial: ${item.id}`];
 
@@ -1975,7 +2019,7 @@
     if (item.material_company) lines.push(`Mat: ${item.material_company}`);
     if (item.size_dim) lines.push(`Size: ${item.size_dim}`);
     if (bags !== '') lines.push(`Bags: ${bags}`);
-    if (boxQty) lines.push(`BoxQty: ${boxQty}`);
+    if (singleBoxQty) lines.push(`Single Box/Pkt Qty: ${singleBoxQty}`);
     if (item.lot_batch_no) lines.push(`Batch: ${item.lot_batch_no}`);
     return lines.join('\n');
   }
@@ -1994,8 +2038,8 @@
     if (invPo) parts.push(`Inv/PO: ${invPo}`);
     const bags = getBagsFromItem(item);
     if (bags !== '') parts.push(`Bags: ${bags}`);
-    const boxQty = getBoxQtyFromItem(item);
-    if (boxQty) parts.push(`Box/Pkt Qty: ${boxQty}`);
+    const singleBoxQty = getBoxQtyFromItem(item);
+    if (singleBoxQty) parts.push(`Single Box/Pkt Qty: ${singleBoxQty}`);
     if (item.lot_batch_no) parts.push(`Batch: ${item.lot_batch_no}`);
 
     document.getElementById('prev-sub').textContent = parts.join(' • ');
@@ -2161,7 +2205,7 @@
         .map((r) => {
           const wh = getWarehouseFromItem(r);
           const bags = getBagsFromItem(r);
-          const boxQty = getBoxQtyFromItem(r);
+          const singleBoxQty = getBoxQtyFromItem(r);
           const invPo = getInvoicePoFromItem(r);
           const headingParts = [r.id];
           if (r.material_company) headingParts.push(r.material_company);
@@ -2178,7 +2222,7 @@
           ${wh ? `<span class="pill">WH: ${escapeHtml(wh)}</span>` : ''}
           ${invPo ? `<span class="pill">Inv/PO: ${escapeHtml(invPo)}</span>` : ''}
           ${bags !== '' ? `<span class="pill">Bags: ${escapeHtml(String(bags))}</span>` : ''}
-          ${boxQty ? `<span class="pill">Box/Pkt Qty: ${escapeHtml(String(boxQty))}</span>` : ''}
+          ${singleBoxQty ? `<span class="pill">Single Box/Pkt Qty: ${escapeHtml(String(singleBoxQty))}</span>` : ''}
           ${r.lot_batch_no ? `<span class="pill">Batch: ${escapeHtml(r.lot_batch_no)}</span>` : ''}
           ${r.entry_date ? `<span class="pill">Entry: ${escapeHtml(r.entry_date)}</span>` : ''}
         </div>
