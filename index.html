@@ -524,18 +524,18 @@
         flex-direction: column;
         align-items: center;
       }
-      .print-title {
-        font-size: 7.2pt;
-        font-weight: 700;
+      .print-serial {
+        font-size: 7.6pt;
+        font-weight: 800;
+        letter-spacing: 0.2px;
         margin-bottom: 1.5mm;
-        max-width: 100%;
-        overflow: hidden;
-        white-space: nowrap;
-        text-overflow: ellipsis;
+        color: #000;
       }
       .print-meta {
-        font-size: 6.5pt;
+        font-size: 6.4pt;
         margin-top: 1mm;
+        line-height: 1.25;
+        color: #000;
       }
       .print-qr img, .print-qr canvas {
         width: 22mm !important;
@@ -660,7 +660,7 @@
     </div>
   </section>
 
-  <!-- Create / Edit Sticker -->
+  <!-- Create / Edit Sticker (All Fields Optional) -->
   <section id="tab-create" class="hidden">
     <form id="sticker-form" onsubmit="saveSticker(event)">
       <input type="hidden" id="edit-id" />
@@ -676,7 +676,7 @@
 
         <div class="grid-2">
           <div class="form-group combo-wrap">
-            <label>Vendor / Company Name *</label>
+            <label>Vendor / Company Name <span class="opt-note">(Optional)</span></label>
             <input
               type="text"
               id="f-vendor"
@@ -692,7 +692,7 @@
           </div>
 
           <div class="form-group combo-wrap">
-            <label>Warehouse Name *</label>
+            <label>Warehouse Name <span class="opt-note">(Optional)</span></label>
             <input
               type="text"
               id="f-warehouse"
@@ -715,7 +715,7 @@
           </div>
 
           <div class="form-group">
-            <label>Entry Date *</label>
+            <label>Entry Date <span class="opt-note">(Optional)</span></label>
             <input type="date" id="f-entry" />
           </div>
         </div>
@@ -723,13 +723,13 @@
 
       <div class="card">
         <div class="card-header-row">
-          <h2>2. Material, Size, Bags & Batch</h2>
+          <h2>2. Material, Size / Dimension, Quantity & Batch</h2>
           <span class="card-tag">STEP 2</span>
         </div>
 
         <div class="grid-2">
           <div class="form-group combo-wrap">
-            <label>Material / Item Name *</label>
+            <label>Material / Item Name <span class="opt-note">(Optional)</span></label>
             <input
               type="text"
               id="f-item"
@@ -745,15 +745,15 @@
           </div>
 
           <div class="form-group combo-wrap">
-            <label>Size *</label>
+            <label>Size / Dimension <span class="opt-note">(Optional)</span></label>
             <input
               type="text"
               id="f-size"
               autocomplete="off"
-              placeholder="Click or type Size, press Enter to lock"
+              placeholder="Click or type Size / Dimension, press Enter to lock"
               onfocus="openComboList('f-size')"
               oninput="filterComboList('f-size')"
-              onkeydown="handleLockableKeydown(event, 'f-size', 'Size')"
+              onkeydown="handleLockableKeydown(event, 'f-size', 'Size / Dimension')"
               ondblclick="unlockField('f-size')"
             />
             <div id="dd-f-size" class="combo-dropdown hidden"></div>
@@ -761,14 +761,21 @@
           </div>
         </div>
 
-        <div class="grid-3">
+        <div class="grid-2">
           <div class="form-group">
-            <label>Bags in Lot *</label>
+            <label>Bags in Lot <span class="opt-note">(Optional)</span></label>
             <input type="number" id="f-bags" min="1" step="1" placeholder="e.g. 25" />
           </div>
 
           <div class="form-group">
-            <label>Lot / Batch Number *</label>
+            <label>Quantity in Single Box/Packet <span class="opt-note">(Optional)</span></label>
+            <input type="text" id="f-box-qty" placeholder="e.g. 100 Pcs / 50 Nos" />
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="form-group">
+            <label>Lot / Batch Number <span class="opt-note">(Optional)</span></label>
             <input type="text" id="f-lot" placeholder="e.g. LOT-2026-01" />
           </div>
 
@@ -814,7 +821,7 @@
       </div>
 
       <div style="text-align:center; border:1px dashed #94a3b8; border-radius:10px; padding:12px; margin-bottom:12px; background:#f8fafc;">
-        <div id="prev-title" style="font-size:12.5px; font-weight:700; margin-bottom:4px;"></div>
+        <div id="prev-title" style="font-size:13px; font-weight:800; margin-bottom:4px;"></div>
         <div id="prev-sub" style="font-size:11.5px; color:#475569; margin-bottom:10px;"></div>
 
         <div id="prev-qr-wrap" style="display:inline-block; margin:4px 8px;">
@@ -1100,7 +1107,7 @@
       'f-vendor': 'Vendor',
       'f-warehouse': 'Warehouse',
       'f-item': 'Material',
-      'f-size': 'Size'
+      'f-size': 'Size / Dimension'
     };
     lockField(fieldId, labelMap[fieldId] || 'Field');
   }
@@ -1354,25 +1361,27 @@
 
     const wh = getWarehouseFromItem(data);
     const bags = getBagsFromItem(data);
+    const boxQty = getBoxQtyFromItem(data);
     const invPo = getInvoicePoFromItem(data);
 
     let html = `
       <div class="detail-row"><span>Serial ID</span><span>${escapeHtml(data.id)}</span></div>
-      <div class="detail-row"><span>Vendor / Company</span><span>${escapeHtml(data.vendor_name)}</span></div>
-      <div class="detail-row"><span>Warehouse</span><span>${escapeHtml(wh)}</span></div>
+      <div class="detail-row"><span>Vendor / Company</span><span>${escapeHtml(data.vendor_name || 'N/A')}</span></div>
+      <div class="detail-row"><span>Warehouse</span><span>${escapeHtml(wh || 'N/A')}</span></div>
       <div class="detail-row"><span>Invoice No. / PO No.</span><span>${escapeHtml(invPo || 'N/A')}</span></div>
-      <div class="detail-row"><span>Entry Date</span><span>${escapeHtml(data.entry_date || '-')}</span></div>
-      <div class="detail-row"><span>Material / Item</span><span>${escapeHtml(data.material_company)}</span></div>
-      <div class="detail-row"><span>Size</span><span>${escapeHtml(data.size_dim)}</span></div>
-      <div class="detail-row"><span>Bags in Lot</span><span>${escapeHtml(String(bags))}</span></div>
-      <div class="detail-row"><span>Lot / Batch No</span><span>${escapeHtml(data.lot_batch_no)}</span></div>
+      <div class="detail-row"><span>Entry Date</span><span>${escapeHtml(data.entry_date || 'N/A')}</span></div>
+      <div class="detail-row"><span>Material / Item</span><span>${escapeHtml(data.material_company || 'N/A')}</span></div>
+      <div class="detail-row"><span>Size / Dimension</span><span>${escapeHtml(data.size_dim || 'N/A')}</span></div>
+      <div class="detail-row"><span>Bags in Lot</span><span>${escapeHtml(String(bags || 'N/A'))}</span></div>
+      <div class="detail-row"><span>Quantity in Single Box/Packet</span><span>${escapeHtml(String(boxQty || 'N/A'))}</span></div>
+      <div class="detail-row"><span>Lot / Batch No</span><span>${escapeHtml(data.lot_batch_no || 'N/A')}</span></div>
       <div class="detail-row"><span>Expiry Date</span><span>${escapeHtml(data.expiry_date || 'N/A')}</span></div>
       <div class="detail-row"><span>Description</span><span>${escapeHtml(data.description || 'N/A')}</span></div>
     `;
 
     if (data.extra_fields && typeof data.extra_fields === 'object') {
       for (const [k, v] of Object.entries(data.extra_fields)) {
-        if (['warehouse_name', 'bags_in_lot', 'invoice_po_no'].includes(k) || !v) continue;
+        if (['warehouse_name', 'bags_in_lot', 'box_packet_qty', 'invoice_po_no'].includes(k) || !v) continue;
         html += `<div class="detail-row"><span>${escapeHtml(k)}</span><span>${escapeHtml(String(v))}</span></div>`;
       }
     }
@@ -1681,23 +1690,17 @@
 
     const btn = document.getElementById('save-sticker-btn');
     const vendorName = document.getElementById('f-vendor').value.trim();
-    const warehouseName = document.getElementById('f-warehouse').value.trim() || 'Main Warehouse';
+    const warehouseName = document.getElementById('f-warehouse').value.trim();
     const invoicePoNo = document.getElementById('f-invoice').value.trim();
     const materialName = document.getElementById('f-item').value.trim();
     const sizeDim = document.getElementById('f-size').value.trim();
     const bagsRaw = document.getElementById('f-bags').value.trim();
-    const bagsInLot = parseInt(bagsRaw, 10);
+    const bagsInLot = bagsRaw ? parseInt(bagsRaw, 10) : null;
+    const boxPacketQty = document.getElementById('f-box-qty').value.trim();
     const lotBatchNo = document.getElementById('f-lot').value.trim();
     const description = document.getElementById('f-desc').value.trim();
-    const entryDate = document.getElementById('f-entry').value || new Date().toISOString().slice(0, 10);
+    const entryDate = document.getElementById('f-entry').value || null;
     const expiryDate = document.getElementById('f-expiry').value || null;
-
-    if (!vendorName) return toast('Vendor / Company Name likhein ya chunein', 'error');
-    if (!warehouseName) return toast('Warehouse Name likhein ya chunein', 'error');
-    if (!materialName) return toast('Material / Item Name likhein ya chunein', 'error');
-    if (!sizeDim) return toast('Size likhein ya chunein', 'error');
-    if (!bagsRaw || isNaN(bagsInLot) || bagsInLot < 1) return toast('Lot mein kitne bags hain likhein', 'error');
-    if (!lotBatchNo) return toast('Lot / Batch Number likhein', 'error');
 
     const editId = document.getElementById('edit-id').value;
     const isEdit = Boolean(editId);
@@ -1711,19 +1714,20 @@
       if (!ok) return;
     }
 
-    if (!vendors.includes(vendorName)) vendors.unshift(vendorName);
-    if (!warehouses.includes(warehouseName)) warehouses.unshift(warehouseName);
-    if (!Object.prototype.hasOwnProperty.call(itemsMap, materialName)) itemsMap[materialName] = [];
-    if (!itemsMap[materialName].includes(sizeDim)) itemsMap[materialName].unshift(sizeDim);
+    if (vendorName && !vendors.includes(vendorName)) vendors.unshift(vendorName);
+    if (warehouseName && !warehouses.includes(warehouseName)) warehouses.unshift(warehouseName);
+    if (materialName && !Object.prototype.hasOwnProperty.call(itemsMap, materialName)) itemsMap[materialName] = [];
+    if (materialName && sizeDim && !itemsMap[materialName].includes(sizeDim)) itemsMap[materialName].unshift(sizeDim);
     syncDatalists();
 
     const id = isEdit ? editId : `STK-${Date.now().toString().slice(-7)}`;
 
-    const extra = {
-      warehouse_name: warehouseName,
-      bags_in_lot: bagsInLot,
-      invoice_po_no: invoicePoNo
-    };
+    const extra = {};
+    if (warehouseName) extra.warehouse_name = warehouseName;
+    if (bagsInLot !== null && !isNaN(bagsInLot)) extra.bags_in_lot = bagsInLot;
+    if (boxPacketQty) extra.box_packet_qty = boxPacketQty;
+    if (invoicePoNo) extra.invoice_po_no = invoicePoNo;
+
     dynFields.forEach((f) => {
       const val = document.getElementById(`dyn-${f.field_key}`)?.value.trim();
       if (val) extra[f.field_label] = val;
@@ -1731,14 +1735,15 @@
 
     const fullPayload = {
       id,
-      vendor_name: vendorName,
-      warehouse_name: warehouseName,
-      invoice_po_no: invoicePoNo,
-      material_company: materialName,
+      vendor_name: vendorName || '',
+      warehouse_name: warehouseName || '',
+      invoice_po_no: invoicePoNo || '',
+      material_company: materialName || '',
       description: description || '',
-      size_dim: sizeDim,
-      bags_in_lot: bagsInLot,
-      lot_batch_no: lotBatchNo,
+      size_dim: sizeDim || '',
+      bags_in_lot: (bagsInLot !== null && !isNaN(bagsInLot)) ? bagsInLot : null,
+      box_packet_qty: boxPacketQty || '',
+      lot_batch_no: lotBatchNo || '',
       entry_date: entryDate,
       expiry_date: expiryDate,
       extra_fields: extra,
@@ -1764,6 +1769,7 @@
         const fallbackPayload = { ...fullPayload };
         delete fallbackPayload.warehouse_name;
         delete fallbackPayload.bags_in_lot;
+        delete fallbackPayload.box_packet_qty;
         delete fallbackPayload.invoice_po_no;
         res = isEdit
           ? await sb.from('stickers').update(fallbackPayload).eq('id', id).select().single()
@@ -1793,11 +1799,16 @@
   }
 
   function getWarehouseFromItem(item) {
-    return item.warehouse_name || item.extra_fields?.warehouse_name || 'Main Warehouse';
+    return item.warehouse_name || item.extra_fields?.warehouse_name || '';
   }
 
   function getBagsFromItem(item) {
-    return item.bags_in_lot ?? item.extra_fields?.bags_in_lot ?? '-';
+    const val = item.bags_in_lot ?? item.extra_fields?.bags_in_lot;
+    return (val !== null && val !== undefined && val !== '') ? val : '';
+  }
+
+  function getBoxQtyFromItem(item) {
+    return item.box_packet_qty || item.extra_fields?.box_packet_qty || '';
   }
 
   function getInvoicePoFromItem(item) {
@@ -1807,26 +1818,25 @@
   function buildQrPlainText(item) {
     const wh = getWarehouseFromItem(item);
     const bags = getBagsFromItem(item);
+    const boxQty = getBoxQtyFromItem(item);
     const invPo = getInvoicePoFromItem(item);
-    const lines = [
-      `Serial: ${item.id}`,
-      `Vendor: ${item.vendor_name}`,
-      `Warehouse: ${wh}`
-    ];
+    const lines = [`Serial: ${item.id}`];
+
+    if (item.vendor_name) lines.push(`Vendor: ${item.vendor_name}`);
+    if (wh) lines.push(`Warehouse: ${wh}`);
     if (invPo) lines.push(`Invoice/PO: ${invPo}`);
-    lines.push(
-      `Material: ${item.material_company}`,
-      `Size: ${item.size_dim}`,
-      `Bags: ${bags}`,
-      `Batch: ${item.lot_batch_no}`,
-      `Entry Date: ${item.entry_date || '-'}`
-    );
+    if (item.material_company) lines.push(`Material: ${item.material_company}`);
+    if (item.size_dim) lines.push(`Size / Dimension: ${item.size_dim}`);
+    if (bags !== '') lines.push(`Bags in Lot: ${bags}`);
+    if (boxQty) lines.push(`Qty in Box/Packet: ${boxQty}`);
+    if (item.lot_batch_no) lines.push(`Batch: ${item.lot_batch_no}`);
+    if (item.entry_date) lines.push(`Entry Date: ${item.entry_date}`);
     if (item.expiry_date) lines.push(`Expiry: ${item.expiry_date}`);
     if (item.description) lines.push(`Desc: ${item.description}`);
 
     if (item.extra_fields) {
       for (const [k, v] of Object.entries(item.extra_fields)) {
-        if (['warehouse_name', 'bags_in_lot', 'invoice_po_no'].includes(k) || !v) continue;
+        if (['warehouse_name', 'bags_in_lot', 'box_packet_qty', 'invoice_po_no'].includes(k) || !v) continue;
         lines.push(`${k}: ${v}`);
       }
     }
@@ -1835,10 +1845,22 @@
 
   function showPreview(item) {
     document.getElementById('print-card').classList.remove('hidden');
-    document.getElementById('prev-title').textContent = `${item.id} | ${item.material_company} (${item.size_dim})`;
+    document.getElementById('prev-title').textContent = `Serial: ${item.id}`;
+
+    const parts = [];
+    if (item.material_company) parts.push(`Material: ${item.material_company}`);
+    if (item.vendor_name) parts.push(`Vendor: ${item.vendor_name}`);
+    const wh = getWarehouseFromItem(item);
+    if (wh) parts.push(`WH: ${wh}`);
     const invPo = getInvoicePoFromItem(item);
-    document.getElementById('prev-sub').textContent =
-      `Vendor: ${item.vendor_name} • WH: ${getWarehouseFromItem(item)}${invPo ? ` • Inv/PO: ${invPo}` : ''} • Bags: ${getBagsFromItem(item)} • Batch: ${item.lot_batch_no}`;
+    if (invPo) parts.push(`Inv/PO: ${invPo}`);
+    const bags = getBagsFromItem(item);
+    if (bags !== '') parts.push(`Bags: ${bags}`);
+    const boxQty = getBoxQtyFromItem(item);
+    if (boxQty) parts.push(`Box/Pkt Qty: ${boxQty}`);
+    if (item.lot_batch_no) parts.push(`Batch: ${item.lot_batch_no}`);
+
+    document.getElementById('prev-sub').textContent = parts.join(' • ');
     document.getElementById('prev-qr-text').textContent =
       `QR Plain Text Data:\n${buildQrPlainText(item)}\n\n1D Barcode Serial: ${item.id}`;
     renderPreviewCodes();
@@ -1891,11 +1913,14 @@
 
     const qrText = buildQrPlainText(currentItem);
     const bags = getBagsFromItem(currentItem);
+    const boxQty = getBoxQtyFromItem(currentItem);
 
     for (let i = 0; i < qty; i++) {
       const cell = document.createElement('div');
       cell.className = 'print-cell';
-      cell.innerHTML = `<div class="print-title">${escapeHtml(currentItem.material_company)} - ${escapeHtml(currentItem.size_dim)}</div>`;
+
+      // Top of sticker shows Serial Number (without size text)
+      cell.innerHTML = `<div class="print-serial">${escapeHtml(currentItem.id)}</div>`;
 
       if (type === 'both' || type === 'qr') {
         const qd = document.createElement('div');
@@ -1919,16 +1944,24 @@
           format: 'CODE128',
           width: 2,
           height: 38,
-          displayValue: true,
-          fontSize: 11,
+          displayValue: false,
           margin: 2
         });
       }
 
-      const meta = document.createElement('div');
-      meta.className = 'print-meta';
-      meta.textContent = `Batch: ${currentItem.lot_batch_no} | Bags: ${bags}`;
-      cell.appendChild(meta);
+      const metaParts = [];
+      if (currentItem.material_company) metaParts.push(currentItem.material_company);
+      if (currentItem.lot_batch_no) metaParts.push(`Batch: ${currentItem.lot_batch_no}`);
+      if (bags !== '') metaParts.push(`Bags: ${bags}`);
+      if (boxQty) metaParts.push(`Box Qty: ${boxQty}`);
+
+      if (metaParts.length > 0) {
+        const meta = document.createElement('div');
+        meta.className = 'print-meta';
+        meta.textContent = metaParts.join(' | ');
+        cell.appendChild(meta);
+      }
+
       sheet.appendChild(cell);
     }
     setTimeout(() => window.print(), 250);
@@ -1949,7 +1982,8 @@
     document.getElementById('f-size').value = rec.size_dim || '';
 
     const bags = getBagsFromItem(rec);
-    document.getElementById('f-bags').value = bags !== '-' ? bags : '';
+    document.getElementById('f-bags').value = bags !== '' ? bags : '';
+    document.getElementById('f-box-qty').value = getBoxQtyFromItem(rec);
     document.getElementById('f-desc').value = rec.description || '';
     document.getElementById('f-lot').value = rec.lot_batch_no || '';
     document.getElementById('f-entry').value = rec.entry_date || '';
@@ -1991,12 +2025,12 @@
       const wh = getWarehouseFromItem(r).toLowerCase();
       const invPo = getInvoicePoFromItem(r).toLowerCase();
       return (
-        r.id.toLowerCase().includes(q) ||
-        r.vendor_name.toLowerCase().includes(q) ||
+        (r.id || '').toLowerCase().includes(q) ||
+        (r.vendor_name || '').toLowerCase().includes(q) ||
         wh.includes(q) ||
         invPo.includes(q) ||
-        r.material_company.toLowerCase().includes(q) ||
-        r.lot_batch_no.toLowerCase().includes(q)
+        (r.material_company || '').toLowerCase().includes(q) ||
+        (r.lot_batch_no || '').toLowerCase().includes(q)
       );
     });
     document.getElementById('list-container').innerHTML =
@@ -2004,20 +2038,26 @@
         .map((r) => {
           const wh = getWarehouseFromItem(r);
           const bags = getBagsFromItem(r);
+          const boxQty = getBoxQtyFromItem(r);
           const invPo = getInvoicePoFromItem(r);
+          const headingParts = [r.id];
+          if (r.material_company) headingParts.push(r.material_company);
+          if (r.size_dim) headingParts.push(`(${r.size_dim})`);
+
           return `
       <div class="item-card">
         <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
-          <b>${escapeHtml(r.id)} • ${escapeHtml(r.material_company)} (${escapeHtml(r.size_dim)})</b>
+          <b>${escapeHtml(headingParts.join(' • '))}</b>
           <button type="button" class="btn btn-sm btn-outline" onclick='editRow(${JSON.stringify(r).replace(/'/g, "&#39;")})'>Edit / Print</button>
         </div>
         <div class="meta-pills">
-          <span class="pill">Vendor: ${escapeHtml(r.vendor_name)}</span>
-          <span class="pill">WH: ${escapeHtml(wh)}</span>
+          ${r.vendor_name ? `<span class="pill">Vendor: ${escapeHtml(r.vendor_name)}</span>` : ''}
+          ${wh ? `<span class="pill">WH: ${escapeHtml(wh)}</span>` : ''}
           ${invPo ? `<span class="pill">Inv/PO: ${escapeHtml(invPo)}</span>` : ''}
-          <span class="pill">Bags: ${escapeHtml(String(bags))}</span>
-          <span class="pill">Batch: ${escapeHtml(r.lot_batch_no)}</span>
-          <span class="pill">Entry: ${escapeHtml(r.entry_date || '-')}</span>
+          ${bags !== '' ? `<span class="pill">Bags: ${escapeHtml(String(bags))}</span>` : ''}
+          ${boxQty ? `<span class="pill">Box/Pkt Qty: ${escapeHtml(String(boxQty))}</span>` : ''}
+          ${r.lot_batch_no ? `<span class="pill">Batch: ${escapeHtml(r.lot_batch_no)}</span>` : ''}
+          ${r.entry_date ? `<span class="pill">Entry: ${escapeHtml(r.entry_date)}</span>` : ''}
         </div>
         ${r.description ? `<div style="font-size:12.5px; color:#334155; margin-top:6px;">${escapeHtml(r.description)}</div>` : ''}
         <div style="font-size:11px; color:var(--muted); margin-top:6px;">Created: ${escapeHtml(r.created_by_name || '')} • Last Edit: <b>${escapeHtml(r.updated_by_name || r.created_by_name || '')}</b></div>
