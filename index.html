@@ -259,9 +259,18 @@
     .detail-row {
       display: flex;
       justify-content: space-between;
-      padding: 8px 0;
+      padding: 9px 0;
       border-bottom: 1px solid #f1f5f9;
       font-size: 13.5px;
+      gap: 12px;
+    }
+    .detail-row span:first-child {
+      color: var(--muted);
+      font-weight: 600;
+    }
+    .detail-row span:last-child {
+      font-weight: 600;
+      text-align: right;
     }
     .item-card {
       border: 1px solid #e2e8f0;
@@ -285,16 +294,15 @@
       border-radius: 6px;
       font-weight: 600;
     }
-    .encoded-text-box {
+    .redirect-note {
       margin-top: 10px;
       background: #fff;
       border: 1px solid #cbd5e1;
       border-radius: 8px;
       padding: 8px 10px;
-      text-align: left;
       font-size: 11.5px;
       color: #334155;
-      white-space: pre-line;
+      word-break: break-all;
     }
     .hidden {
       display: none !important;
@@ -352,7 +360,7 @@
         height: 22mm !important;
       }
       .print-barcode svg {
-        width: 44mm !important;
+        width: 42mm !important;
         height: 11mm !important;
       }
     }
@@ -364,8 +372,8 @@
 
 <header>
   <div>
-    <h1>MMS QR & Barcode Creator</h1>
-    <small id="user-sub" style="color:#94a3b8; font-size:11px;">Login Required to Create</small>
+    <h1>MMS Smart QR & Barcode</h1>
+    <small id="user-sub" style="color:#94a3b8; font-size:11px;">Inventory Sticker Portal</small>
   </div>
   <div style="display:flex; align-items:center; gap:8px;">
     <span id="role-badge" class="badge">GUEST</span>
@@ -375,6 +383,22 @@
 
 <div class="container">
 
+  <!-- Public Data View when scanned (?view=STK-...) -->
+  <section id="tab-view" class="hidden">
+    <div class="card">
+      <div class="card-header-row">
+        <h2 id="pub-view-title">Sticker Details</h2>
+        <span class="card-tag">LIVE DATA</span>
+      </div>
+      <div id="pub-view-rows"></div>
+      <div style="margin-top:14px; display:flex; gap:8px;">
+        <button type="button" id="pub-edit-btn" class="btn btn-primary hidden" onclick="editFromPublicView()">Edit This Sticker</button>
+        <button type="button" class="btn btn-outline" onclick="exitPublicView()">Back to Portal</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Create / Edit Sticker -->
   <section id="tab-create" class="hidden">
     <form id="sticker-form" onsubmit="saveSticker(event)">
       <input type="hidden" id="edit-id" />
@@ -389,7 +413,7 @@
         <div class="grid-3">
           <div class="form-group">
             <label>Vendor / Company Name *</label>
-            <select id="f-vendor" required onchange="onSelectChange('f-vendor', 'f-vendor-box')"></select>
+            <select id="f-vendor" onchange="onSelectChange('f-vendor', 'f-vendor-box')"></select>
             <div id="f-vendor-box" class="custom-add-row hidden">
               <input type="text" id="f-vendor-custom" placeholder="Type new Vendor Name..." />
               <button type="button" class="btn btn-sm btn-outline" onclick="addCustomOption('f-vendor', 'f-vendor-custom', 'f-vendor-box', 'vendor')">Add</button>
@@ -398,7 +422,7 @@
 
           <div class="form-group">
             <label>Warehouse Name *</label>
-            <select id="f-warehouse" required onchange="onSelectChange('f-warehouse', 'f-warehouse-box')"></select>
+            <select id="f-warehouse" onchange="onSelectChange('f-warehouse', 'f-warehouse-box')"></select>
             <div id="f-warehouse-box" class="custom-add-row hidden">
               <input type="text" id="f-warehouse-custom" placeholder="Type Warehouse Name..." />
               <button type="button" class="btn btn-sm btn-outline" onclick="addCustomOption('f-warehouse', 'f-warehouse-custom', 'f-warehouse-box', 'warehouse')">Add</button>
@@ -407,7 +431,7 @@
 
           <div class="form-group">
             <label>Entry Date *</label>
-            <input type="date" id="f-entry" required />
+            <input type="date" id="f-entry" />
           </div>
         </div>
       </div>
@@ -422,7 +446,7 @@
         <div class="grid-2">
           <div class="form-group">
             <label>Material / Item Name *</label>
-            <select id="f-item" required onchange="onItemChange()"></select>
+            <select id="f-item" onchange="onItemChange()"></select>
             <div id="f-item-box" class="custom-add-row hidden">
               <input type="text" id="f-item-custom" placeholder="Type new Material Name..." />
               <button type="button" class="btn btn-sm btn-outline" onclick="addCustomItem()">Add</button>
@@ -431,7 +455,7 @@
 
           <div class="form-group">
             <label>Size (Item-Wise) *</label>
-            <select id="f-size" required onchange="onSelectChange('f-size', 'f-size-box')"></select>
+            <select id="f-size" onchange="onSelectChange('f-size', 'f-size-box')"></select>
             <div id="f-size-box" class="custom-add-row hidden">
               <input type="text" id="f-size-custom" placeholder="Type new Size..." />
               <button type="button" class="btn btn-sm btn-outline" onclick="addCustomSize()">Add</button>
@@ -442,12 +466,12 @@
         <div class="grid-3">
           <div class="form-group">
             <label>Bags in Lot *</label>
-            <input type="number" id="f-bags" min="1" step="1" required placeholder="e.g. 25" />
+            <input type="number" id="f-bags" min="1" step="1" placeholder="e.g. 25" />
           </div>
 
           <div class="form-group">
             <label>Lot / Batch Number *</label>
-            <input type="text" id="f-lot" required placeholder="e.g. LOT-2026-01" />
+            <input type="text" id="f-lot" placeholder="e.g. LOT-2026-01" />
           </div>
 
           <div class="form-group">
@@ -474,7 +498,7 @@
     <div id="print-card" class="card hidden">
       <div class="card-header-row">
         <h2>3. Preview & Print HD A4 Stickers</h2>
-        <span class="card-tag">PLAIN TEXT DATA</span>
+        <span class="card-tag">SERIAL REDIRECT</span>
       </div>
 
       <div class="grid-2">
@@ -504,13 +528,14 @@
           <svg id="prev-bar"></svg>
         </div>
 
-        <div id="prev-encoded-text" class="encoded-text-box"></div>
+        <div id="prev-redirect-info" class="redirect-note"></div>
       </div>
 
-      <button class="btn btn-primary" onclick="printSheet()">Print A4 Sheet</button>
+      <button type="button" class="btn btn-primary" onclick="printSheet()">Print A4 Sheet</button>
     </div>
   </section>
 
+  <!-- Records -->
   <section id="tab-list" class="hidden">
     <div class="card">
       <div class="card-header-row">
@@ -521,6 +546,7 @@
     </div>
   </section>
 
+  <!-- Admin -->
   <section id="tab-admin" class="hidden">
     <div class="card">
       <div class="card-header-row">
@@ -562,6 +588,7 @@
     </div>
   </section>
 
+  <!-- Login -->
   <section id="tab-login">
     <div class="card" style="max-width:420px; margin:20px auto;">
       <div class="card-header-row">
@@ -605,6 +632,7 @@
   let dynFields = [];
   let records = [];
   let currentItem = null;
+  let publicViewActive = false;
 
   function toast(msg, type = 'info') {
     const wrap = document.getElementById('toast-wrap');
@@ -623,8 +651,87 @@
       navigator.serviceWorker.register('./sw.js').catch(() => {});
     }
     document.getElementById('f-entry').valueAsDate = new Date();
-    await checkSession();
+
+    const params = new URLSearchParams(window.location.search);
+    const viewId = params.get('view') || params.get('id');
+
+    await checkSession({ stayOnPublicView: Boolean(viewId) });
+
+    if (viewId) {
+      publicViewActive = true;
+      await openPublicDataView(viewId);
+    }
   });
+
+  function getRedirectUrlForSerial(serialId) {
+    const baseUrl = `${window.location.origin}${window.location.pathname}`;
+    return `${baseUrl}?view=${encodeURIComponent(serialId)}`;
+  }
+
+  async function openPublicDataView(serialId) {
+    showTab('view');
+    document.getElementById('pub-view-title').textContent = `Serial: ${serialId}`;
+    document.getElementById('pub-view-rows').innerHTML = '<p style="color:var(--muted);">Loading details...</p>';
+
+    const { data, error } = await sb
+      .from('stickers')
+      .select('*')
+      .eq('id', serialId.trim())
+      .maybeSingle();
+
+    if (error || !data) {
+      document.getElementById('pub-view-rows').innerHTML =
+        `<p style="color:var(--danger); font-weight:600;">No sticker record found for ${escapeHtml(serialId)}.</p>`;
+      return;
+    }
+
+    currentItem = data;
+    if (profile) {
+      document.getElementById('pub-edit-btn').classList.remove('hidden');
+    } else {
+      document.getElementById('pub-edit-btn').classList.add('hidden');
+    }
+
+    const wh = getWarehouseFromItem(data);
+    const bags = getBagsFromItem(data);
+
+    let html = `
+      <div class="detail-row"><span>Serial ID</span><span>${escapeHtml(data.id)}</span></div>
+      <div class="detail-row"><span>Vendor / Company</span><span>${escapeHtml(data.vendor_name)}</span></div>
+      <div class="detail-row"><span>Warehouse</span><span>${escapeHtml(wh)}</span></div>
+      <div class="detail-row"><span>Entry Date</span><span>${escapeHtml(data.entry_date || '-')}</span></div>
+      <div class="detail-row"><span>Material / Item</span><span>${escapeHtml(data.material_company)}</span></div>
+      <div class="detail-row"><span>Size</span><span>${escapeHtml(data.size_dim)}</span></div>
+      <div class="detail-row"><span>Bags in Lot</span><span>${escapeHtml(String(bags))}</span></div>
+      <div class="detail-row"><span>Lot / Batch No</span><span>${escapeHtml(data.lot_batch_no)}</span></div>
+      <div class="detail-row"><span>Expiry Date</span><span>${escapeHtml(data.expiry_date || 'N/A')}</span></div>
+      <div class="detail-row"><span>Description</span><span>${escapeHtml(data.description || 'N/A')}</span></div>
+    `;
+
+    if (data.extra_fields && typeof data.extra_fields === 'object') {
+      for (const [k, v] of Object.entries(data.extra_fields)) {
+        if (k === 'warehouse_name' || k === 'bags_in_lot' || !v) continue;
+        html += `<div class="detail-row"><span>${escapeHtml(k)}</span><span>${escapeHtml(String(v))}</span></div>`;
+      }
+    }
+
+    document.getElementById('pub-view-rows').innerHTML = html;
+  }
+
+  function editFromPublicView() {
+    if (!currentItem || !profile) return;
+    publicViewActive = false;
+    openEditMode();
+  }
+
+  function exitPublicView() {
+    publicViewActive = false;
+    try {
+      const cleanUrl = `${window.location.origin}${window.location.pathname}`;
+      window.history.replaceState({}, '', cleanUrl);
+    } catch (e) {}
+    showTab(profile ? 'create' : 'login');
+  }
 
   async function loadMasterFromSupabase() {
     const [{ data: vData }, { data: iData }, { data: fData }] = await Promise.all([
@@ -698,10 +805,7 @@
     const isCustom = sel.value === '__CUSTOM__';
     box.classList.toggle('hidden', !isCustom);
     const inp = box.querySelector('input');
-    if (inp) {
-      inp.required = isCustom;
-      if (isCustom) inp.focus();
-    }
+    if (inp && isCustom) inp.focus();
   }
 
   function addCustomOption(selId, inpId, boxId, kind) {
@@ -770,7 +874,6 @@
     const isCustomItem = itemSel.value === '__CUSTOM__';
     itemBox.classList.toggle('hidden', !isCustomItem);
     const customInp = document.getElementById('f-item-custom');
-    customInp.required = isCustomItem;
 
     const activeKey = isCustomItem ? customInp.value.trim() : itemSel.value;
     const sizes = itemsMap[activeKey] || [];
@@ -810,12 +913,12 @@
     return v;
   }
 
-  async function checkSession() {
+  async function checkSession(opts = {}) {
     const { data: { session } } = await sb.auth.getSession();
     if (!session) {
       profile = null;
       applyRoleUI();
-      showTab('login');
+      if (!opts.stayOnPublicView) showTab('login');
       return;
     }
 
@@ -829,7 +932,7 @@
       await sb.auth.signOut();
       profile = null;
       applyRoleUI();
-      showTab('login');
+      if (!opts.stayOnPublicView) showTab('login');
       toast('Profile Error: ' + error.message, 'error');
       return;
     }
@@ -838,7 +941,7 @@
       await sb.auth.signOut();
       profile = null;
       applyRoleUI();
-      showTab('login');
+      if (!opts.stayOnPublicView) showTab('login');
       toast('No profile row found for UID: ' + session.user.id, 'error');
       return;
     }
@@ -847,7 +950,7 @@
       await sb.auth.signOut();
       profile = null;
       applyRoleUI();
-      showTab('login');
+      if (!opts.stayOnPublicView) showTab('login');
       toast('Account disabled or blocked. Contact admin.', 'error');
       return;
     }
@@ -855,7 +958,7 @@
     profile = data;
     applyRoleUI();
     await loadMasterFromSupabase();
-    showTab('create');
+    if (!opts.stayOnPublicView) showTab('create');
   }
 
   function applyRoleUI() {
@@ -880,6 +983,9 @@
       document.getElementById('nav-create').classList.remove('hidden');
       document.getElementById('nav-list').classList.remove('hidden');
       document.getElementById('nav-login').classList.add('hidden');
+      if (publicViewActive && currentItem) {
+        document.getElementById('pub-edit-btn').classList.remove('hidden');
+      }
 
       if (profile.role === 'master_admin' || profile.role === 'admin') {
         document.getElementById('nav-admin').classList.remove('hidden');
@@ -890,13 +996,13 @@
       }
       loadRecords();
     } else {
-      sub.textContent = 'Login Required to Create';
+      sub.textContent = 'Inventory Sticker Portal';
       badge.textContent = 'GUEST';
       badge.className = 'badge';
       authBtn.textContent = 'Login';
       authBtn.className = 'btn btn-sm btn-primary';
       authBtn.onclick = () => showTab('login');
-      ['nav-create', 'nav-list', 'nav-admin'].forEach((id) =>
+      ['nav-create', 'nav-list', 'nav-admin', 'pub-edit-btn'].forEach((id) =>
         document.getElementById(id).classList.add('hidden')
       );
       document.getElementById('nav-login').classList.remove('hidden');
@@ -904,7 +1010,7 @@
   }
 
   function showTab(name) {
-    ['create', 'list', 'admin', 'login'].forEach((t) => {
+    ['view', 'create', 'list', 'admin', 'login'].forEach((t) => {
       document.getElementById(`tab-${t}`).classList.add('hidden');
       const n = document.getElementById(`nav-${t}`);
       if (n) n.classList.remove('active');
@@ -946,21 +1052,26 @@
 
   async function saveSticker(e) {
     e.preventDefault();
-    if (!profile) return toast('Login required', 'error');
+    if (!profile) return toast('Pehle login karein', 'error');
 
+    const btn = document.getElementById('save-sticker-btn');
     const vendorName = getResolvedValue('f-vendor', 'f-vendor-custom', vendors, 'vendor');
     const warehouseName = getResolvedValue('f-warehouse', 'f-warehouse-custom', warehouses, 'warehouse');
     const materialName = getResolvedItem();
     const sizeDim = getResolvedSize();
-    const bagsInLot = parseInt(document.getElementById('f-bags').value, 10) || 1;
+    const bagsRaw = document.getElementById('f-bags').value.trim();
+    const bagsInLot = parseInt(bagsRaw, 10);
     const lotBatchNo = document.getElementById('f-lot').value.trim();
     const description = document.getElementById('f-desc').value.trim();
-    const entryDate = document.getElementById('f-entry').value;
+    const entryDate = document.getElementById('f-entry').value || new Date().toISOString().slice(0, 10);
     const expiryDate = document.getElementById('f-expiry').value || null;
 
-    if (!vendorName || !warehouseName || !materialName || !sizeDim || !lotBatchNo) {
-      return toast('Sab required (*) fields bharein', 'error');
-    }
+    if (!vendorName) return toast('Vendor / Company Name select ya type karein', 'error');
+    if (!warehouseName) return toast('Warehouse Name select ya type karein', 'error');
+    if (!materialName) return toast('Material / Item Name select ya type karein', 'error');
+    if (!sizeDim) return toast('Size select ya type karein', 'error');
+    if (!bagsRaw || isNaN(bagsInLot) || bagsInLot < 1) return toast('Lot mein kitne bags hain (1 ya zyada) likhein', 'error');
+    if (!lotBatchNo) return toast('Lot / Batch Number likhein', 'error');
 
     const editId = document.getElementById('edit-id').value;
     const isEdit = Boolean(editId);
@@ -996,29 +1107,43 @@
       fullPayload.created_by_email = profile.email;
     }
 
-    let res = isEdit
-      ? await sb.from('stickers').update(fullPayload).eq('id', id).select().single()
-      : await sb.from('stickers').insert(fullPayload).select().single();
+    btn.disabled = true;
+    const oldText = btn.textContent;
+    btn.textContent = 'Generating...';
 
-    if (res.error && /column|schema cache/i.test(res.error.message)) {
-      const fallbackPayload = { ...fullPayload };
-      delete fallbackPayload.warehouse_name;
-      delete fallbackPayload.bags_in_lot;
-      res = isEdit
-        ? await sb.from('stickers').update(fallbackPayload).eq('id', id).select().single()
-        : await sb.from('stickers').insert(fallbackPayload).select().single();
+    try {
+      let res = isEdit
+        ? await sb.from('stickers').update(fullPayload).eq('id', id).select().single()
+        : await sb.from('stickers').insert(fullPayload).select().single();
+
+      if (res.error && /column|schema cache/i.test(res.error.message)) {
+        const fallbackPayload = { ...fullPayload };
+        delete fallbackPayload.warehouse_name;
+        delete fallbackPayload.bags_in_lot;
+        res = isEdit
+          ? await sb.from('stickers').update(fallbackPayload).eq('id', id).select().single()
+          : await sb.from('stickers').insert(fallbackPayload).select().single();
+      }
+
+      if (res.error) {
+        toast('Save Error: ' + res.error.message, 'error');
+        return;
+      }
+
+      const savedRecord = res.data || fullPayload;
+      currentItem = savedRecord;
+      showPreview(savedRecord);
+      toast(
+        isEdit ? 'Updated! QR & Barcode ready.' : 'Saved! QR & Barcode generated.',
+        'success'
+      );
+      loadRecords();
+    } catch (err) {
+      toast('Error: ' + (err.message || 'Could not generate sticker'), 'error');
+    } finally {
+      btn.disabled = false;
+      btn.textContent = oldText;
     }
-
-    if (res.error) return toast('Sticker Error: ' + res.error.message, 'error');
-
-    const savedRecord = res.data || fullPayload;
-    currentItem = savedRecord;
-    showPreview(savedRecord);
-    toast(
-      isEdit ? 'Updated! QR & Barcode ready.' : 'Saved! Plain text QR & Barcode generated.',
-      'success'
-    );
-    loadRecords();
   }
 
   function getWarehouseFromItem(item) {
@@ -1029,57 +1154,15 @@
     return item.bags_in_lot ?? item.extra_fields?.bags_in_lot ?? '-';
   }
 
-  // Plain text data for QR code (no URL, direct readable text)
-  function buildQrPlainText(item) {
-    const wh = getWarehouseFromItem(item);
-    const bags = getBagsFromItem(item);
-    const lines = [
-      `ID: ${item.id}`,
-      `Vendor: ${item.vendor_name}`,
-      `Warehouse: ${wh}`,
-      `Material: ${item.material_company}`,
-      `Size: ${item.size_dim}`,
-      `Bags: ${bags}`,
-      `Batch: ${item.lot_batch_no}`,
-      `Entry Date: ${item.entry_date || '-'}`
-    ];
-    if (item.expiry_date) lines.push(`Expiry: ${item.expiry_date}`);
-    if (item.description) lines.push(`Desc: ${item.description}`);
-
-    if (item.extra_fields) {
-      for (const [k, v] of Object.entries(item.extra_fields)) {
-        if (k === 'warehouse_name' || k === 'bags_in_lot' || !v) continue;
-        lines.push(`${k}: ${v}`);
-      }
-    }
-    return lines.join('\n');
-  }
-
-  // Compact plain text data for 1D Barcode (no URL, readable text summary)
-  function buildBarcodePlainText(item) {
-    const wh = getWarehouseFromItem(item);
-    const bags = getBagsFromItem(item);
-    const parts = [
-      item.id,
-      `V:${item.vendor_name}`,
-      `WH:${wh}`,
-      `M:${item.material_company}`,
-      `S:${item.size_dim}`,
-      `Bags:${bags}`,
-      `Lot:${item.lot_batch_no}`
-    ];
-    if (item.entry_date) parts.push(`Dt:${item.entry_date}`);
-    return parts.join(' | ');
-  }
-
   function showPreview(item) {
     document.getElementById('print-card').classList.remove('hidden');
     document.getElementById('prev-title').textContent = `${item.id} | ${item.material_company} (${item.size_dim})`;
     document.getElementById('prev-sub').textContent =
       `Vendor: ${item.vendor_name} • WH: ${getWarehouseFromItem(item)} • Bags: ${getBagsFromItem(item)} • Batch: ${item.lot_batch_no}`;
-    document.getElementById('prev-encoded-text').textContent =
-      `Encoded Text:\n${buildQrPlainText(item)}`;
+    document.getElementById('prev-redirect-info').textContent =
+      `Scan Redirect URL (Public Data View): ${getRedirectUrlForSerial(item.id)}  |  1D Barcode Serial: ${item.id}`;
     renderPreviewCodes();
+    document.getElementById('print-card').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   }
 
   function renderPreviewCodes() {
@@ -1094,39 +1177,31 @@
     qrWrap.classList.toggle('hidden', !showQr);
     barWrap.classList.toggle('hidden', !showBar);
 
+    const redirectUrl = getRedirectUrlForSerial(currentItem.id);
+
     if (showQr) {
       const qrBox = document.getElementById('prev-qr');
       qrBox.innerHTML = '';
       new QRCode(qrBox, {
-        text: buildQrPlainText(currentItem),
-        width: 140,
-        height: 140,
-        correctLevel: QRCode.CorrectLevel.M
+        text: redirectUrl,
+        width: 135,
+        height: 135,
+        correctLevel: QRCode.CorrectLevel.H
       });
     }
 
     if (showBar) {
       const svg = document.getElementById('prev-bar');
       svg.innerHTML = '';
-      try {
-        JsBarcode(svg, buildBarcodePlainText(currentItem), {
-          format: 'CODE128',
-          width: 1.3,
-          height: 42,
-          displayValue: true,
-          fontSize: 9.5,
-          margin: 2
-        });
-      } catch (e) {
-        JsBarcode(svg, currentItem.id, {
-          format: 'CODE128',
-          width: 1.6,
-          height: 42,
-          displayValue: true,
-          fontSize: 10,
-          margin: 2
-        });
-      }
+      // 1D Barcode encodes serial ID cleanly for fast scanner read & redirect lookup
+      JsBarcode(svg, currentItem.id, {
+        format: 'CODE128',
+        width: 1.8,
+        height: 44,
+        displayValue: true,
+        fontSize: 11,
+        margin: 2
+      });
     }
   }
 
@@ -1137,8 +1212,7 @@
     const sheet = document.getElementById('print-sheet');
     sheet.innerHTML = '';
 
-    const qrText = buildQrPlainText(currentItem);
-    const barText = buildBarcodePlainText(currentItem);
+    const redirectUrl = getRedirectUrlForSerial(currentItem.id);
     const bags = getBagsFromItem(currentItem);
 
     for (let i = 0; i < qty; i++) {
@@ -1150,10 +1224,10 @@
         const qd = document.createElement('div');
         qd.className = 'print-qr';
         new QRCode(qd, {
-          text: qrText,
+          text: redirectUrl,
           width: 160,
           height: 160,
-          correctLevel: QRCode.CorrectLevel.M
+          correctLevel: QRCode.CorrectLevel.H
         });
         cell.appendChild(qd);
       }
@@ -1164,25 +1238,14 @@
         bd.className = 'print-barcode';
         bd.appendChild(svg);
         cell.appendChild(bd);
-        try {
-          JsBarcode(svg, barText, {
-            format: 'CODE128',
-            width: 1.3,
-            height: 36,
-            displayValue: true,
-            fontSize: 8.5,
-            margin: 1
-          });
-        } catch (e) {
-          JsBarcode(svg, currentItem.id, {
-            format: 'CODE128',
-            width: 1.8,
-            height: 36,
-            displayValue: true,
-            fontSize: 10,
-            margin: 1
-          });
-        }
+        JsBarcode(svg, currentItem.id, {
+          format: 'CODE128',
+          width: 2,
+          height: 38,
+          displayValue: true,
+          fontSize: 11,
+          margin: 2
+        });
       }
 
       const meta = document.createElement('div');
