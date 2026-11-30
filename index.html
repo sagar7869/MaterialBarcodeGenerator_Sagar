@@ -3,14 +3,13 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>MMS Smart QR & Barcode Portal</title>
+  <title>MMS Smart QR & Barcode Creator</title>
   <link rel="manifest" href="manifest.json" />
   <meta name="theme-color" content="#0f172a" />
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js"></script>
-  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
 
   <style>
     :root {
@@ -199,7 +198,7 @@
       background: none;
       border: none;
       color: var(--muted);
-      font-size: 11px;
+      font-size: 11.5px;
       font-weight: 600;
       cursor: pointer;
     }
@@ -307,8 +306,8 @@
 
 <header>
   <div>
-    <h1>MMS QR & Barcode</h1>
-    <small id="user-sub" style="color:#94a3b8; font-size:11px;">Public Scan View</small>
+    <h1>MMS QR & Barcode Creator</h1>
+    <small id="user-sub" style="color:#94a3b8; font-size:11px;">Login Required to Create</small>
   </div>
   <div style="display:flex; align-items:center; gap:8px;">
     <span id="role-badge" class="badge">GUEST</span>
@@ -317,27 +316,6 @@
 </header>
 
 <div class="container">
-
-  <section id="tab-scan">
-    <div class="card">
-      <h2>Scan QR / Barcode or Search ID</h2>
-      <div style="display:flex; gap:8px; margin-bottom:10px;">
-        <input type="text" id="search-id-input" placeholder="Enter Sticker ID (e.g. STK-1234567)" />
-        <button class="btn btn-primary" style="width:auto;" onclick="loadStickerById(document.getElementById('search-id-input').value.trim())">Find</button>
-      </div>
-      <button class="btn btn-outline" style="width:100%;" onclick="toggleScanner()">Scan QR or 1D Barcode</button>
-      <div id="reader" class="hidden" style="margin-top:12px;"></div>
-    </div>
-
-    <div id="scanned-card" class="card hidden">
-      <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid #e2e8f0; padding-bottom:8px; margin-bottom:8px;">
-        <h2 style="border:none; margin:0; padding:0;" id="view-id"></h2>
-        <button id="edit-btn" class="btn btn-sm btn-primary hidden" style="width:auto;" onclick="openEditMode()">Edit</button>
-      </div>
-      <div id="view-rows"></div>
-      <div id="view-audit" class="audit-box"></div>
-    </div>
-  </section>
 
   <section id="tab-create" class="hidden">
     <div class="card">
@@ -424,7 +402,7 @@
 
   <section id="tab-list" class="hidden">
     <div class="card">
-      <h2>Stickers & User Edit Status</h2>
+      <h2>Created Stickers & Edit History</h2>
       <input type="text" id="list-search" placeholder="Search ID, Vendor, Item, Batch..." oninput="renderList()" style="margin-bottom:12px;" />
       <div id="list-container"></div>
     </div>
@@ -467,7 +445,7 @@
     </div>
   </section>
 
-  <section id="tab-login" class="hidden">
+  <section id="tab-login">
     <div class="card" style="max-width:400px; margin:20px auto;">
       <h2>Account Login</h2>
       <form onsubmit="loginUser(event)">
@@ -490,10 +468,10 @@
 <div id="print-sheet"></div>
 
 <nav class="bottom-nav">
-  <button class="nav-btn active" id="nav-scan" onclick="showTab('scan')">Scan</button>
   <button class="nav-btn hidden" id="nav-create" onclick="showTab('create')">Create</button>
   <button class="nav-btn hidden" id="nav-list" onclick="showTab('list')">Records</button>
   <button class="nav-btn hidden" id="nav-admin" onclick="showTab('admin')">Admin</button>
+  <button class="nav-btn active" id="nav-login" onclick="showTab('login')">Account</button>
 </nav>
 
 <script>
@@ -507,7 +485,6 @@
   let dynFields = [];
   let records = [];
   let currentItem = null;
-  let scanner = null;
 
   function toast(msg, type = 'info') {
     const wrap = document.getElementById('toast-wrap');
@@ -518,7 +495,7 @@
     setTimeout(() => {
       div.style.opacity = '0';
       setTimeout(() => div.remove(), 300);
-    }, 3200);
+    }, 3500);
   }
 
   window.addEventListener('DOMContentLoaded', async () => {
@@ -526,14 +503,7 @@
       navigator.serviceWorker.register('./sw.js').catch(() => {});
     }
     document.getElementById('f-entry').valueAsDate = new Date();
-    await loadMasterFromSupabase();
     await checkSession();
-
-    const idParam = new URLSearchParams(window.location.search).get('id');
-    if (idParam) {
-      document.getElementById('search-id-input').value = idParam;
-      await loadStickerById(idParam);
-    }
   });
 
   async function loadMasterFromSupabase() {
@@ -609,19 +579,47 @@
     if (!session) {
       profile = null;
       applyRoleUI();
+      showTab('login');
       return;
     }
 
-    const { data } = await sb.from('profiles').select('*').eq('id', session.user.id).single();
-    if (!data || !data.is_active) {
+    const { data, error } = await sb
+      .from('profiles')
+      .select('*')
+      .eq('id', session.user.id)
+      .maybeSingle();
+
+    if (error) {
+      console.error('Profile fetch error:', error);
       await sb.auth.signOut();
       profile = null;
       applyRoleUI();
+      showTab('login');
+      toast('Profile Error: ' + error.message, 'error');
+      return;
+    }
+
+    if (!data) {
+      await sb.auth.signOut();
+      profile = null;
+      applyRoleUI();
+      showTab('login');
+      toast('No profile row found for UID: ' + session.user.id, 'error');
+      return;
+    }
+
+    if (data.is_active === false) {
+      await sb.auth.signOut();
+      profile = null;
+      applyRoleUI();
+      showTab('login');
       toast('Account disabled or blocked. Contact admin.', 'error');
       return;
     }
+
     profile = data;
     applyRoleUI();
+    await loadMasterFromSupabase();
   }
 
   function applyRoleUI() {
@@ -639,13 +637,13 @@
         await sb.auth.signOut();
         profile = null;
         applyRoleUI();
-        showTab('scan');
+        showTab('login');
         toast('Logged out');
       };
 
       document.getElementById('nav-create').classList.remove('hidden');
       document.getElementById('nav-list').classList.remove('hidden');
-      if (currentItem) document.getElementById('edit-btn').classList.remove('hidden');
+      document.getElementById('nav-login').classList.add('hidden');
 
       if (profile.role === 'master_admin' || profile.role === 'admin') {
         document.getElementById('nav-admin').classList.remove('hidden');
@@ -656,20 +654,21 @@
       }
       loadRecords();
     } else {
-      sub.textContent = 'Public Scan View';
+      sub.textContent = 'Login Required to Create';
       badge.textContent = 'GUEST';
       badge.className = 'badge';
       authBtn.textContent = 'Login';
       authBtn.className = 'btn btn-sm btn-primary';
       authBtn.onclick = () => showTab('login');
-      ['nav-create', 'nav-list', 'nav-admin', 'edit-btn'].forEach((id) =>
+      ['nav-create', 'nav-list', 'nav-admin'].forEach((id) =>
         document.getElementById(id).classList.add('hidden')
       );
+      document.getElementById('nav-login').classList.remove('hidden');
     }
   }
 
   function showTab(name) {
-    ['scan', 'create', 'list', 'admin', 'login'].forEach((t) => {
+    ['create', 'list', 'admin', 'login'].forEach((t) => {
       document.getElementById(`tab-${t}`).classList.add('hidden');
       const n = document.getElementById(`nav-${t}`);
       if (n) n.classList.remove('active');
@@ -697,9 +696,9 @@
     btn.textContent = 'Login';
 
     if (error) {
-      errEl.textContent = 'Wrong email or password.';
+      errEl.textContent = error.message || 'Wrong email or password.';
       errEl.classList.remove('hidden');
-      toast('Invalid login credentials', 'error');
+      toast('Login failed', 'error');
       return;
     }
     await checkSession();
@@ -817,61 +816,6 @@
       sheet.appendChild(cell);
     }
     setTimeout(() => window.print(), 250);
-  }
-
-  async function loadStickerById(id) {
-    if (!id) return toast('Enter or scan an ID', 'error');
-    const { data, error } = await sb.from('stickers').select('*').eq('id', id).single();
-    if (error || !data) return toast('No record found for ' + id, 'error');
-
-    currentItem = data;
-    document.getElementById('scanned-card').classList.remove('hidden');
-    document.getElementById('view-id').textContent = data.id;
-    if (profile) document.getElementById('edit-btn').classList.remove('hidden');
-
-    let html = `
-      <div class="detail-row"><span>Vendor / Company</span><span>${data.vendor_name}</span></div>
-      <div class="detail-row"><span>Material / Item</span><span>${data.material_company}</span></div>
-      <div class="detail-row"><span>Description</span><span>${data.description}</span></div>
-      <div class="detail-row"><span>Size</span><span>${data.size_dim}</span></div>
-      <div class="detail-row"><span>Lot / Batch No</span><span>${data.lot_batch_no}</span></div>
-      <div class="detail-row"><span>Entry Date</span><span>${data.entry_date}</span></div>
-      <div class="detail-row"><span>Expiry Date</span><span>${data.expiry_date || 'N/A'}</span></div>
-    `;
-    if (data.extra_fields) {
-      for (const [k, v] of Object.entries(data.extra_fields)) {
-        html += `<div class="detail-row"><span>${k}</span><span>${v}</span></div>`;
-      }
-    }
-    document.getElementById('view-rows').innerHTML = html;
-    document.getElementById('view-audit').innerHTML = `
-      <b>Created By:</b> ${data.created_by_name} (${new Date(data.created_at).toLocaleDateString()})<br/>
-      <b>Last Edited By:</b> ${data.updated_by_name || data.created_by_name} (${new Date(data.updated_at).toLocaleString()})
-    `;
-  }
-
-  function toggleScanner() {
-    const el = document.getElementById('reader');
-    if (!el.classList.contains('hidden')) {
-      if (scanner) scanner.stop().catch(() => {});
-      el.classList.add('hidden');
-      return;
-    }
-    el.classList.remove('hidden');
-    scanner = new Html5Qrcode('reader');
-    scanner
-      .start(
-        { facingMode: 'environment' },
-        { fps: 15, qrbox: { width: 250, height: 180 } },
-        (decoded) => {
-          scanner.stop().catch(() => {});
-          el.classList.add('hidden');
-          const id = decoded.includes('?id=') ? new URL(decoded).searchParams.get('id') : decoded;
-          document.getElementById('search-id-input').value = id;
-          loadStickerById(id);
-        }
-      )
-      .catch(() => toast('Camera access denied', 'error'));
   }
 
   function openEditMode() {
