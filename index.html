@@ -295,7 +295,6 @@
       border: 1px solid #bfdbfe;
     }
 
-    /* Modern Login Card Styling */
     .login-shell {
       max-width: 430px;
       margin: 24px auto;
@@ -1090,6 +1089,14 @@
   let torchOn = false;
   let currentZoom = 1.0;
 
+  function hasVal(v) {
+    return v !== null && v !== undefined && String(v).trim() !== '';
+  }
+
+  function cleanVal(v) {
+    return hasVal(v) ? String(v).trim() : '';
+  }
+
   function isMasterAdminUser(u) {
     return (
       u &&
@@ -1622,7 +1629,7 @@
 
     if (data.extra_fields && typeof data.extra_fields === 'object') {
       for (const [k, v] of Object.entries(data.extra_fields)) {
-        if (['warehouse_name', 'bags_in_lot', 'box_packet_qty', 'invoice_po_no'].includes(k) || !v) continue;
+        if (['warehouse_name', 'bags_in_lot', 'box_packet_qty', 'invoice_po_no'].includes(k) || !hasVal(v)) continue;
         html += `<div class="detail-row"><span>${escapeHtml(k)}</span><span>${escapeHtml(String(v))}</span></div>`;
       }
     }
@@ -2045,7 +2052,7 @@
 
   function getBagsFromItem(item) {
     const val = item.bags_in_lot ?? item.extra_fields?.bags_in_lot;
-    return (val !== null && val !== undefined && val !== '') ? val : '';
+    return hasVal(val) ? val : '';
   }
 
   function getBoxQtyFromItem(item) {
@@ -2056,21 +2063,45 @@
     return item.invoice_po_no || item.extra_fields?.invoice_po_no || '';
   }
 
+  // Only include fields that actually have a non-empty value
   function buildQrPlainText(item) {
-    const wh = getWarehouseFromItem(item);
-    const bags = getBagsFromItem(item);
-    const singleBoxQty = getBoxQtyFromItem(item);
-    const invPo = getInvoicePoFromItem(item);
-    const lines = [`Serial: ${item.id}`];
+    const wh = cleanVal(getWarehouseFromItem(item));
+    const bags = cleanVal(getBagsFromItem(item));
+    const singleBoxQty = cleanVal(getBoxQtyFromItem(item));
+    const invPo = cleanVal(getInvoicePoFromItem(item));
+    const vendor = cleanVal(item.vendor_name);
+    const inDate = cleanVal(item.entry_date);
+    const mat = cleanVal(item.material_company);
+    const size = cleanVal(item.size_dim);
+    const batch = cleanVal(item.lot_batch_no);
+    const expDate = cleanVal(item.expiry_date);
+    const desc = cleanVal(item.description);
 
-    if (item.vendor_name) lines.push(`Vendor: ${item.vendor_name}`);
+    const lines = [];
+    if (hasVal(item.id)) lines.push(`Serial: ${cleanVal(item.id)}`);
+    if (vendor) lines.push(`Vendor: ${vendor}`);
     if (wh) lines.push(`WH: ${wh}`);
     if (invPo) lines.push(`Inv/PO: ${invPo}`);
-    if (item.material_company) lines.push(`Mat: ${item.material_company}`);
-    if (item.size_dim) lines.push(`Size: ${item.size_dim}`);
-    if (bags !== '') lines.push(`Bags: ${bags}`);
+    if (inDate) lines.push(`In Date: ${inDate}`);
+    if (mat) lines.push(`Mat: ${mat}`);
+    if (size) lines.push(`Size: ${size}`);
+    if (bags) lines.push(`Bags: ${bags}`);
     if (singleBoxQty) lines.push(`Single Box/Pkt Qty: ${singleBoxQty}`);
-    if (item.lot_batch_no) lines.push(`Batch: ${item.lot_batch_no}`);
+    if (batch) lines.push(`Batch: ${batch}`);
+    if (expDate) lines.push(`Exp Date: ${expDate}`);
+    if (desc) lines.push(`Desc: ${desc}`);
+
+    if (item.extra_fields && typeof item.extra_fields === 'object') {
+      for (const [k, v] of Object.entries(item.extra_fields)) {
+        if (['warehouse_name', 'bags_in_lot', 'box_packet_qty', 'invoice_po_no'].includes(k)) continue;
+        const cleanK = cleanVal(k);
+        const cleanV = cleanVal(v);
+        if (cleanK && cleanV) {
+          lines.push(`${cleanK}: ${cleanV}`);
+        }
+      }
+    }
+
     return lines.join('\n');
   }
 
@@ -2079,18 +2110,20 @@
     document.getElementById('prev-title').textContent = `Serial: ${item.id}`;
 
     const parts = [];
-    if (item.material_company) parts.push(`Material: ${item.material_company}`);
-    if (item.size_dim) parts.push(`Size / Dimension: ${item.size_dim}`);
-    if (item.vendor_name) parts.push(`Vendor: ${item.vendor_name}`);
-    const wh = getWarehouseFromItem(item);
+    if (hasVal(item.material_company)) parts.push(`Material: ${cleanVal(item.material_company)}`);
+    if (hasVal(item.size_dim)) parts.push(`Size / Dimension: ${cleanVal(item.size_dim)}`);
+    if (hasVal(item.vendor_name)) parts.push(`Vendor: ${cleanVal(item.vendor_name)}`);
+    const wh = cleanVal(getWarehouseFromItem(item));
     if (wh) parts.push(`WH: ${wh}`);
-    const invPo = getInvoicePoFromItem(item);
+    const invPo = cleanVal(getInvoicePoFromItem(item));
     if (invPo) parts.push(`Inv/PO: ${invPo}`);
-    const bags = getBagsFromItem(item);
-    if (bags !== '') parts.push(`Bags: ${bags}`);
-    const singleBoxQty = getBoxQtyFromItem(item);
+    if (hasVal(item.entry_date)) parts.push(`In Date: ${cleanVal(item.entry_date)}`);
+    const bags = cleanVal(getBagsFromItem(item));
+    if (bags) parts.push(`Bags: ${bags}`);
+    const singleBoxQty = cleanVal(getBoxQtyFromItem(item));
     if (singleBoxQty) parts.push(`Single Box/Pkt Qty: ${singleBoxQty}`);
-    if (item.lot_batch_no) parts.push(`Batch: ${item.lot_batch_no}`);
+    if (hasVal(item.lot_batch_no)) parts.push(`Batch: ${cleanVal(item.lot_batch_no)}`);
+    if (hasVal(item.expiry_date)) parts.push(`Exp Date: ${cleanVal(item.expiry_date)}`);
 
     document.getElementById('prev-sub').textContent = parts.join(' • ');
     document.getElementById('prev-qr-text').textContent =
@@ -2274,7 +2307,8 @@
           ${bags !== '' ? `<span class="pill">Bags: ${escapeHtml(String(bags))}</span>` : ''}
           ${singleBoxQty ? `<span class="pill">Single Box/Pkt Qty: ${escapeHtml(String(singleBoxQty))}</span>` : ''}
           ${r.lot_batch_no ? `<span class="pill">Batch: ${escapeHtml(r.lot_batch_no)}</span>` : ''}
-          ${r.entry_date ? `<span class="pill">Entry: ${escapeHtml(r.entry_date)}</span>` : ''}
+          ${r.entry_date ? `<span class="pill">In Date: ${escapeHtml(r.entry_date)}</span>` : ''}
+          ${r.expiry_date ? `<span class="pill">Exp Date: ${escapeHtml(r.expiry_date)}</span>` : ''}
         </div>
         ${r.description ? `<div style="font-size:12.5px; color:#334155; margin-top:6px;">${escapeHtml(r.description)}</div>` : ''}
         <div style="font-size:11px; color:var(--muted); margin-top:6px;">Created: ${escapeHtml(r.created_by_name || '')} • Last Edit: <b>${escapeHtml(r.updated_by_name || r.created_by_name || '')}</b></div>
